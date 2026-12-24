@@ -1,4 +1,8 @@
-# LiveAssistant Agent A
+# LiveAssistant 采集与本机工作台
+
+[八周实验操作手册](../research/EXPERIMENTS.md) 包含 Agent B、多主机归档、试验控制、盲测和前端回放。运行 `sh research/reproduce.sh "$(mktemp -d)/study" --serve` 可启动本机模拟演示。
+
+## Agent A
 
 Go 进程在本机托管页面，读取网络、设备和编码器状态。一次记录对应一个试验和一个采集实例。Agent 只写本地文件，不操作信号路径、不注入故障、不写证据库。浏览器关闭不会停止记录。
 
@@ -67,7 +71,7 @@ go run ./network-agent -record "$preview/config.json"
 
 多台机器各自在本地封存，转存后给 `research/prepare.py OUTPUT BUNDLE1 BUNDLE2 ...` 一次传入所有 Agent A 实例。输出目录必须尚不存在。程序核对摘要、场次、路径版本、来源和时间起点，生成原件副本、context、quality、checksums、manifest 和 evidence.jsonl。证据编号可追溯到具体文件行。MOCK 原样导入，LIVE 封存后以 REPLAY 导入。两种来源使用独立数据库。重复导入相同试验与摘要返回 unchanged，冲突拒绝。
 
-当前准备程序只归并 Agent A。需要联合媒体分析时，先由中心归档流程汇齐同轮全部来源，再一次性建索引。已有同号试验不接受后续追加。采集质量、时钟与取点仍需独立复核。
+`prepare.py` 可单独归并 Agent A。联合媒体分析使用 `assemble.py` 汇齐同轮 A/B 来源后一次性建索引。已有同号试验不接受后续追加。采集质量、时钟与取点仍需独立复核。
 
 ## 本机 HTTP 接口
 

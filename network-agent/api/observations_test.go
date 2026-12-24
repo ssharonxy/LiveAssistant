@@ -41,7 +41,7 @@ func TestTrialProxyIsReadOnlyAndDropsCredentials(t *testing.T) {
 			t.Fatal(w)
 		}
 	}
-	for _, path := range []string{"trials/T001/timeline", "trials/T001/assessment", "trials/truth_private", "trials/T1%2Fevidence"} {
+	for _, path := range []string{"trials/T001/clip", "trials/T001/assessment/extra", "trials/truth_private", "trials/T1%2Fevidence"} {
 		if w := call(s, "GET", path, ""); w.Code != 404 {
 			t.Fatal(w)
 		}

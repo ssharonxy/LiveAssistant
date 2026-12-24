@@ -28,6 +28,9 @@ func main() {
 }
 
 func run() error {
+	archive := flag.String("archives", "", "trusted read-only playback root")
+	reviews := flag.String("reviews", "", "append-only review log, outside archives")
+	lab := flag.String("lab", "", "optional local trial control profiles")
 	config := flag.String("record", "", "local trial config; omit to run network UI only")
 	duration := flag.Duration("duration", 0, "recording duration, zero until interrupted")
 	headless := flag.Bool("headless", false, "disable local HTTP server while recording")
@@ -82,6 +85,22 @@ func run() error {
 	}
 	if *headless {
 		return server.Collector.Run(ctx)
+	}
+	check := func(path string) error { return checkOutput(staticPath, collector.Config{Root: path}) }
+	for _, path := range []string{*archive, *reviews} {
+		if path != "" && (!filepath.IsAbs(path) || check(path) != nil) {
+			return errors.New("use private absolute archive and review paths")
+		}
+	}
+	server.Workbench = api.NewWorkbench(*archive, *reviews)
+	defer server.Workbench.Close()
+	if *lab != "" {
+		if *config != "" {
+			return errors.New("use either -lab or -record")
+		}
+		if err = server.Workbench.Configure(*lab, server.Selected, check); err != nil {
+			return err
+		}
 	}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {

@@ -33,7 +33,7 @@
     wrap.append(t);
     target.replaceChildren(wrap);
   }
-  const time = utc => utc ? new Date(utc).toLocaleTimeString() : '—';
+  const time = utc => utc && !utc.startsWith('0001') ? new Date(utc).toLocaleTimeString() : '—';
   const metricNames = {tx_bps:'发送速率',rx_bps:'接收速率',tx_bytes:'发送字节',rx_bytes:'接收字节',
     cpu_busy_pct:'整机 CPU',agent_cpu_pct:'采集进程 CPU',disk_free_bytes:'磁盘可用',interface_up:'接口启用',
     probe_rtt_ms:'探测 RTT',probe_loss_pct:'探测丢包',outputActive:'发送中',send_bps:'编码发送速率'};
@@ -49,7 +49,8 @@
   async function refresh() {
     const badge = el('source-mode'), info = el('agent-info'), target = el('live-rows');
     try {
-      const [agent] = (await get('agents',AbortSignal.timeout(4000))).data;
+      const agents = (await get('agents',AbortSignal.timeout(4000))).data;
+      const agent=agents[0];
       badge.dataset.mode = agent?.mode || '';
       badge.textContent = agent ? modes[agent.mode] : '未开始记录';
       if (!agent) {
@@ -57,8 +58,8 @@
         info.textContent = '当前仅启用本机网络管理。使用 -record 加载试验配置后可查看采集任务。';
         return;
       }
-      info.textContent = [agent.collector_id,agent.session_id + ' / ' + agent.trial_id,labels[agent.phase],
-        '心跳 ' + time(agent.heartbeat),'路径 ' + agent.graph_rev].join('　·　');
+      info.textContent = agents.map(agent=>[agent.collector_id,agent.session_id + ' / ' + agent.trial_id,labels[agent.phase]||agent.phase,
+        '心跳 ' + time(agent.heartbeat),'路径 ' + agent.graph_rev].join('　·　')).join('　/　');
       if (view === 'topology') {
         const kinds = {audio:'音频', video:'视频', management:'管理网', network:'网络'};
         if (!agent.edges?.length) target.textContent = '本轮没有登记连接。';
@@ -66,7 +67,7 @@
           [edge.from,edge.to,kinds[edge.kind],edge.verified ? '已核实' : '待核实']));
         return;
       }
-      const sources = agent.sources.filter(s => view === 'network' ? s.point_id === 'N1' : view === 'monitor' || s.point_id !== 'HOST');
+      const sources = agents.flatMap(a=>a.sources).filter(s => view === 'network' ? s.point_id === 'N1' : view === 'monitor' || s.point_id !== 'HOST');
       if (!sources.length) { target.textContent = '本次任务没有配置相关观测点。'; return; }
       table(target,['点位 / 来源','适配器与边界','状态','最后有效','采样 / 失败 / 漏采','观测值'],sources.map(s => {
         const r = s.latest;
@@ -87,11 +88,12 @@
   const trial = el('trial'), status = el('evidence-status'), rows = el('evidence-rows'), more = el('more');
   let request, cursor;
   function reset() {
+    el("open-analysis").href="assistant.html";
     request?.abort();
     request = new AbortController();
     status.textContent = '正在查询…';
     more.hidden = true;
-    rows.replaceChildren();
+    rows.replaceChildren();el('media-info').replaceChildren();
     return request.signal;
   }
   function showError(e) { if (e.name !== 'AbortError') status.textContent = e.message; }
@@ -118,8 +120,20 @@
       const [detail, data] = await Promise.all([get(id,signal),get(id+'/evidence?'+params,signal)]);
       if (signal.aborted) return;
       if (detail.sha256 !== data.sha256 || detail.mode !== data.mode) throw new Error('索引已切换，请刷新清单');
+      el('open-analysis').href='assistant.html?'+new URLSearchParams({trial_id:trial.value,start_s:el('start').value,end_s:el('end').value});
       const points = [...new Set(detail.points.map(p => p.point))];
       status.textContent = modes[data.mode]+' · '+points.join(' / ')+' · 本页 '+data.items.length+' 条';
+      get(id+'/alignments?start_s='+params.get('start_s')+'&end_s='+params.get('end_s'),signal).then(meta=>{
+        if(signal.aborted||meta.sha256!==detail.sha256)return;
+        const box=el('media-info');
+        box.append(node('span',(meta.graph_rev||'未知拓扑')+' · '+meta.anchors.length+' 个锚点 · '+trial.length+' 轮已入库'));
+        for(const p of ['P1','P2','P3']){
+          const q=meta.quality[p],s=q?.spans?.find(s=>s.end_s>Number(params.get('start_s'))&&s.start_s<Number(params.get('end_s')));
+          const summary=[p,q?.boundary,q?.segments?q.segments+' 段':'无媒体',q?.segments?(q.audio?'有音轨':'无音轨'):'',
+            s?.fps?s.fps+' fps':'',s?.bitrate_bps?Math.round(s.bitrate_bps/1000)+' kb/s':'',q?.gaps?.length?q.gaps.length+' 处缺口':''];
+          box.append(node('span',summary.filter(Boolean).join(' · '),'value'));
+        }
+      }).catch(()=>{if(!signal.aborted)el('media-info').textContent='媒体详情暂不可用';});
       if (data.items.length) table(rows,['试验秒','点位','指标','数值','有效性','来源','证据编号'],data.items.map(i =>
         [i.trial_offset_s.toFixed(3), i.point_id, i.metric, i.value == null ? '—' : String(i.value)+' '+i.unit,
           labels[i.validity], i.collector_id+' / '+i.source_id, i.evidence_id]));

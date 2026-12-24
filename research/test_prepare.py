@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 import tempfile
 import unittest
@@ -40,7 +41,7 @@ class TestPrepare(unittest.TestCase):
         for db in [self.root / "index.db", self.root / "rebuild.db"]:
             self.assertEqual(evidence.ingest(db, self.archive), "MOCK T101: 6")
             self.assertEqual(evidence.ingest(db, other), "unchanged")
-        with sqlite3.connect(db) as con:
+        with closing(sqlite3.connect(db)) as con:
             con.row_factory = sqlite3.Row
             status, data = evidence.query(con, "/api/v1/trials/T101/evidence?points=N1")
             self.assertEqual(status, 200)

@@ -20,17 +20,25 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/")
 	st := collector.Status{Phase: "idle"}
+	agents := []collector.Status{}
 	if s.Collector != nil {
-		st = s.Collector.Status()
+		agents = append(agents, s.Collector.Status())
+	} else if s.Workbench != nil {
+		agents = append(agents, s.Workbench.agents()...)
+	}
+	if len(agents) > 0 {
+		st = agents[0]
+	}
+	for _, agent := range agents {
+		if path == "agents/"+agent.ID || path == "agents/"+agent.ID+"/capabilities" {
+			st = agent
+			break
+		}
 	}
 	var data any
 	rows := []collector.State{}
 	switch path {
 	case "agents":
-		agents := []collector.Status{}
-		if s.Collector != nil {
-			agents = append(agents, st)
-		}
 		data = agents
 	case "agents/" + st.ID, "agents/" + st.ID + "/capabilities":
 		if st.ID == "" {
@@ -53,7 +61,11 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		for _, d := range st.Sources {
+		var sources []collector.State
+		for _, agent := range agents {
+			sources = append(sources, agent.Sources...)
+		}
+		for _, d := range sources {
 			switch {
 			case path == "devices/"+d.ID && d.Point != "HOST":
 				data = d
@@ -72,10 +84,13 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"success": true, "mode": st.Mode, "phase": st.Phase, "data": data})
 }
 
-var trialPath = regexp.MustCompile(`^/api/v1/trials(?:/T[0-9]+(?:/evidence)?)?$`)
+var trialPath = regexp.MustCompile(`^/api/v1/trials(?:/T[0-9]+(?:/(?:evidence|timeline|alignments|assessment))?)?$`)
 var evidenceClient = &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{MaxConnsPerHost: 4, IdleConnTimeout: 30 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func evidence(w http.ResponseWriter, r *http.Request) {
+	proxy(w, r, evidenceClient)
+}
+func proxy(w http.ResponseWriter, r *http.Request, client *http.Client) {
 	if r.Method != "GET" {
 		http.Error(w, "method not allowed", 405)
 		return
@@ -94,7 +109,7 @@ func evidence(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid query", 400)
 		return
 	}
-	resp, err := evidenceClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			http.Error(w, "evidence timeout", 504)
@@ -115,7 +130,7 @@ func evidence(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch resp.StatusCode {
-	case 200, 400, 404, 503:
+	case 200, 400, 403, 404, 503:
 	default:
 		http.Error(w, "invalid upstream response", 503)
 		return

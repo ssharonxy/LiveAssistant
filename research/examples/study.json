@@ -1,0 +1,12 @@
+{
+  "session_id":"S001", "trial_id":"T1001", "mode":"LIVE", "collector_id":"analysis01",
+  "graph_rev":"g1", "stream_session_id":"stream01", "program_id":"program01",
+  "material_id":"M001", "target_id":"host01", "scene":"pilot", "split":"pilot",
+  "trial_start_utc":"2000-01-01T00:00:00Z", "clock_error_ms":null,
+  "duration_s":75, "replay_until":"2000-01-01T01:00:00Z", "preview":false,
+  "expected_speech":[[0,75]], "verified":false, "timing_verified":false,
+  "paths":{"E1":["A1","A2","A3","P1","P2","P3"],"E2":["V0","V1","P1","V2","P2","P3"]},
+  "threshold_rev":"pilot_v1", "alignment_rev":"anchors_v1",
+  "limits":{"window_s":30,"growth_s":3,"slope":0.07,"coverage":0.7,"min_duration_s":2,
+            "max_gap_s":2,"match_threshold":0.15,"mismatch_threshold":0.30,"baseline_noise_s":0.3}
+}

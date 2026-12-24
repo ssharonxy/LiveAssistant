@@ -1,0 +1,24 @@
+{
+  "session_id": "S001",
+  "trial_id": "T1001",
+  "collector_id": "media01",
+  "mode": "LIVE",
+  "graph_rev": "g1",
+  "stream_session_id": "stream01",
+  "trial_start_utc": "2000-01-01T00:00:00Z",
+  "authorized_until": "2000-01-01T00:10:00Z",
+  "clock_error_ms": null,
+  "output_dir": "/replace/private/raw",
+  "segment_s": 60,
+  "sources": [
+    {"point_id":"P1","source_id":"pgm","boundary":"pgm","adapter":"avfoundation","device":"0:0","fps":"25","size":"1920x1080","verified":false},
+    {"point_id":"P2","source_id":"encoded","boundary":"receiver","adapter":"relay","endpoint_env":"LIVEASSISTANT_RELAY_URL","same_session":false,"verified":false},
+    {"point_id":"P3","source_id":"return","boundary":"playback","adapter":"file","file":"/replace/private/independent.mkv","offset_s":null,"independent":false,"verified":false},
+    {"point_id":"A1","source_id":"mic","boundary":"pre_mute","adapter":"file","file":"/replace/private/mic.wav","offset_s":null,"verified":false},
+    {"point_id":"A2","source_id":"out","boundary":"physical_output","adapter":"file","file":"/replace/private/out.wav","offset_s":null,"verified":false},
+    {"point_id":"A3","source_id":"in","boundary":"switcher_input","adapter":"file","file":"/replace/private/in.wav","offset_s":null,"verified":false},
+    {"point_id":"V0","source_id":"ref","boundary":"reference","adapter":"file","file":"/replace/private/reference.mp4","offset_s":null,"independent":false,"verified":false},
+    {"point_id":"V1","source_id":"video_in","boundary":"switcher_input","adapter":"file","file":"/replace/private/v1.mkv","offset_s":null,"verified":false},
+    {"point_id":"V2","source_id":"encoder_in","boundary":"encoder_input","adapter":"file","file":"/replace/private/v2.mkv","offset_s":null,"verified":false}
+  ]
+}

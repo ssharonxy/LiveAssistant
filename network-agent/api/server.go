@@ -22,6 +22,7 @@ import (
 )
 
 type Server struct {
+	Workbench       *Workbench
 	Interfaces      network.InterfaceManager
 	Snapshot        network.SnapshotManager
 	Routes          network.RouteManager
@@ -82,8 +83,16 @@ func (s *Server) Selected(id string) bool {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/trials", evidence)
-	mux.HandleFunc("/api/v1/trials/", evidence)
+	bench := s.Workbench
+	if bench == nil {
+		bench = NewWorkbench("", "")
+	}
+	mux.HandleFunc("/api/v1/media/", bench.clip)
+	mux.HandleFunc("/api/v1/diagnoses", bench.diagnoses)
+	mux.HandleFunc("/api/v1/diagnoses/", bench.diagnoses)
+	mux.HandleFunc("/api/v1/tasks", bench.tasks)
+	mux.HandleFunc("/api/v1/trials", bench.trials)
+	mux.HandleFunc("/api/v1/trials/", bench.trials)
 	for _, p := range []string{"agents", "agents/", "devices", "devices/", "network/metrics", "network/bindings", "encoder/status", "resources", "topology"} {
 		mux.HandleFunc("/api/v1/"+p, s.status)
 	}
