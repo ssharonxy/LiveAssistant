@@ -5,13 +5,9 @@
   const labels = {valid:'有效', invalid:'采集错误', stale:'已过期', unavailable:'不可用', unknown:'未核实',
     starting:'等待开始', ready:'就绪', running:'采集中', degraded:'部分缺测', sealed:'已封存', failed:'记录失败'};
   const modes = {MOCK:'模拟数据 MOCK', LIVE:'现场记录 LIVE', REPLAY:'归档回放 REPLAY'};
-  let session;
   async function get(path, signal) {
-    session ??= fetch('/api/v1/session', {signal:AbortSignal.timeout(4000)}).then(r => r.json()).then(s => s.token);
-    const headers = {'X-LiveAssistant-Token':await session};
-    const r = await fetch('/api/v1/' + path, {headers, signal});
+    const r = await window.agentRequest(path, {signal});
     if (!r.ok) {
-      if (r.status === 401) session = null;
       throw new Error(({503:'证据服务不可用', 504:'证据查询超时', 413:'请缩小时间窗口'})[r.status] || 'HTTP ' + r.status);
     }
     return r.json();
@@ -77,7 +73,6 @@
           time(s.last_valid),[s.samples,s.failed_samples,s.missed_intervals].join(' / '),metrics(s)];
       }));
     } catch {
-      session = null;
       badge.textContent = '无法连接 Agent';
       info.textContent = '未取得当前采集状态，正在重试。';
       target.replaceChildren();

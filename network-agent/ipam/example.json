@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "subnets": [
+    {
+      "id": "mgmt", "name": "设备管理网", "site_id": "demo", "scope_id": "main",
+      "cidr": "10.83.6.0/26", "parent": "10.83.6.0/24", "gateway": "10.83.6.1",
+      "ranges": [
+        {"kind": "reserved", "first": "10.83.6.2", "last": "10.83.6.7"},
+        {"kind": "dhcp", "first": "10.83.6.40", "last": "10.83.6.47"}
+      ]
+    },
+    {
+      "id": "send", "name": "编码发送网", "site_id": "demo", "scope_id": "main",
+      "cidr": "10.83.6.96/28", "parent": "10.83.6.0/24", "gateway": "10.83.6.97"
+    }
+  ],
+  "ports": [
+    {"device_id": "ENC01", "device_name": "主编码器", "port_id": "MGMT", "subnet_id": "mgmt", "mode": "static", "ip": "10.83.6.8", "locked": false},
+    {"device_id": "ENC01", "device_name": "主编码器", "port_id": "OUT", "subnet_id": "send", "mode": "static", "ip": "10.83.6.100", "locked": false}
+  ]
+}

@@ -2,6 +2,8 @@
 
 [八周实验操作手册](../research/EXPERIMENTS.md) 包含 Agent B、多主机归档、试验控制、盲测和前端回放。运行 `sh research/reproduce.sh "$(mktemp -d)/study" --serve` 可启动本机模拟演示。
 
+[设备子网规划使用说明](ipam/README.md) 包含离线示例、CSV 与 JSON 导入、地址分配和版本恢复。执行 `go run ./network-agent` 后打开[子网规划](http://127.0.0.1:17890/devices.html#ipam)，无需启动采集任务。
+
 ## Agent A
 
 Go 进程在本机托管页面，读取网络、设备和编码器状态。一次记录对应一个试验和一个采集实例。Agent 只写本地文件，不操作信号路径、不注入故障、不写证据库。浏览器关闭不会停止记录。

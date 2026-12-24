@@ -10,6 +10,8 @@ LiveAssistant 轻量级直播助手 AI Agent - HTML 原型
 
 7. network.html  网络接入、实际出口、接口选择、路由和授权检测
 
+[设备管理 → 子网规划](http://127.0.0.1:17890/devices.html#ipam) 可划分私有 IPv4 网段、登记接口和保存版本。[网络拓扑 → 按子网查看](http://127.0.0.1:17890/topology.html#ipam) 可按规划分组回查接口。详见[使用说明和导入示例](../network-agent/ipam/README.md)。
+
 在仓库根目录执行 `go run ./network-agent`，打开 http://127.0.0.1:17890/network.html 。使用 `-record` 启用采集任务，详见 [Agent A 使用说明](../network-agent/README.md)。
 
 设备、拓扑、直播监测与网络接入页面从同源 Go 服务读取状态。直播监测还可查询本机 Python 索引。页面区分模拟记录、现场记录和归档回放，原型示例单独折叠。总览与审计仍是演示页面。诊断中心支持选取试验、三路预览、锚点对齐、遮蔽、补查和复核，启动方法见[实验手册](../research/EXPERIMENTS.md)。直接打开 HTML 文件无法接入 API。

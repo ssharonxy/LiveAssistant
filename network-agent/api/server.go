@@ -11,17 +11,20 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/liveassistant/network-agent/collector"
+	"github.com/liveassistant/network-agent/ipam"
 	"github.com/liveassistant/network-agent/network"
 	"github.com/liveassistant/network-agent/storage"
 )
 
 type Server struct {
+	IPAM            *ipam.Store
 	Workbench       *Workbench
 	Interfaces      network.InterfaceManager
 	Snapshot        network.SnapshotManager
@@ -57,6 +60,7 @@ func NewServer(interfaces network.InterfaceManager, routes network.RouteManager,
 		Routes:     routes,
 		Access:     access,
 		Store:      store,
+		IPAM:       &ipam.Store{Path: filepath.Join(filepath.Dir(store.Path), "ipam-plan.json")},
 		Token:      base64.RawURLEncoding.EncodeToString(tokenBytes),
 		Static:     static,
 		Logger:     logger,
@@ -97,6 +101,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("/api/v1/"+p, s.status)
 	}
 	mux.HandleFunc("/api/v1/session", s.session)
+	mux.HandleFunc("/api/v1/ipam/", s.planning)
 	mux.HandleFunc("/api/v1/network/interfaces", s.interfaces)
 	mux.HandleFunc("/api/v1/network/snapshot", s.snapshot)
 	mux.HandleFunc("/api/v1/network/selection", s.selection)
