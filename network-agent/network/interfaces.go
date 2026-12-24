@@ -15,13 +15,22 @@ type InterfaceManager interface {
 type SystemInterfaceManager struct{}
 
 func (SystemInterfaceManager) GetInterfaces() ([]NetworkInterfaceInfo, error) {
+	return listInterfaces(true)
+}
+
+// Destination lookups only need interface addresses, not a second statistics poll.
+func listInterfaces(withStats bool) ([]NetworkInterfaceInfo, error) {
 	ifs, err := net.Interfaces()
 	if err != nil {
 		return nil, fmt.Errorf("list network interfaces: %w", err)
 	}
 	result := make([]NetworkInterfaceInfo, 0, len(ifs))
-	typeOverrides := interfaceTypeOverrides()
-	stats := interfaceStats()
+	var typeOverrides map[string]string
+	var stats map[string]NetworkInterfaceInfo
+	if withStats {
+		typeOverrides = interfaceTypeOverrides()
+		stats = interfaceStats()
+	}
 	for _, iface := range ifs {
 		item := NetworkInterfaceInfo{
 			ID: iface.Name, Name: iface.Name, Index: iface.Index,
@@ -31,6 +40,7 @@ func (SystemInterfaceManager) GetInterfaces() ([]NetworkInterfaceInfo, error) {
 			IPv4:       []IPAddressInfo{}, IPv6: []IPAddressInfo{},
 		}
 		if value, ok := stats[iface.Name]; ok {
+			item.CountersValid, item.TXDropped = value.CountersValid, value.TXDropped
 			item.RXBytes, item.TXBytes = value.RXBytes, value.TXBytes
 			item.RXPackets, item.TXPackets = value.RXPackets, value.TXPackets
 			item.RXErrors, item.TXErrors = value.RXErrors, value.TXErrors
@@ -71,7 +81,7 @@ func (m SystemInterfaceManager) GetInterface(interfaceID string) (*NetworkInterf
 func prefixLength(n *net.IPNet) int { ones, _ := n.Mask.Size(); return ones }
 
 func interfaceStatus(flags net.Flags) string {
-	if flags&net.FlagUp == 0 {
+	if flags&net.FlagUp == 0 || flags&net.FlagRunning == 0 {
 		return "disconnected"
 	}
 	return "connected"

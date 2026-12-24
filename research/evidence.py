@@ -1,0 +1,151 @@
+"""Offline trial index. Only the import command opens a writable connection."""
+import argparse
+import hashlib
+import json
+import math
+import re
+import sqlite3
+from contextlib import closing
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+POINTS = "A1 A2 A3 P1 P2 P3 V0 V1 V2 D1 N1".split()
+FIELDS = set("""schema_version evidence_id session_id trial_id collector_id point_id source_id
+host_utc mono_ns media_pts time_base trial_offset_s metric value unit validity program_state
+measurement_method clock_error_ms file_path reason""".split())
+
+
+def require(ok):
+    if not ok:
+        raise ValueError("Invalid trial or evidence")
+
+
+def number(v):
+    return type(v) in (int, float) and math.isfinite(v) and v >= 0
+
+
+def ingest(db, root):
+    manifest = root / "manifest.json"
+    source = root / "evidence.jsonl"
+    require(not manifest.is_symlink() and not source.is_symlink())
+    m = json.loads(manifest.read_bytes())
+    raw = source.read_bytes()
+    require(set(m) == {"session_id", "trial_id", "mode", "sha256"})
+    require(m["mode"] in ("MOCK", "REPLAY") and hashlib.sha256(raw).hexdigest() == m["sha256"])
+    sid, tid = m["session_id"], m["trial_id"]
+    require(re.fullmatch("S[0-9]+", sid) and re.fullmatch("T[0-9]+", tid))
+    rows = []
+    for i, line in enumerate(raw.splitlines(), 1):
+        e = json.loads(line)
+        require(set(e) == FIELDS and e["schema_version"] == "1.0")
+        require(e["trial_id"] == tid and e["session_id"] == sid)
+        require(e["point_id"] in POINTS and e["file_path"] == f"evidence.jsonl#L{i}")
+        for k in "collector_id evidence_id source_id metric unit measurement_method".split():
+            require(re.fullmatch(r"[a-zA-Z0-9_.%-]+", e[k]))
+        require(e["host_utc"].endswith("Z") and datetime.fromisoformat(e["host_utc"][:-1]).tzinfo is None)
+        require(type(e["mono_ns"]) is int and e["mono_ns"] >= 0)
+        require(number(e["trial_offset_s"]) and number(e["clock_error_ms"]))
+        require((e["media_pts"] is None and e["time_base"] is None) or
+                (type(e["media_pts"]) is int and re.fullmatch("[1-9][0-9]*/[1-9][0-9]*", e["time_base"])))
+        require(e["program_state"] in ("normal", "abnormal", "unknown"))
+        if e["validity"] == "valid":
+            require(type(e["value"]) in (bool, int, float) and math.isfinite(e["value"]) and e["reason"] is None)
+        else:
+            require(e["validity"] in ("unavailable", "stale", "unknown", "invalid"))
+            require(e["value"] is None and e["program_state"] == "unknown" and
+                    e["reason"] in ("no_source", "expired", "capture_error", "unverified"))
+        rows.append((tid, e["evidence_id"], e["trial_offset_s"], e["point_id"], e["metric"], line.decode()))
+    require(rows)
+    with closing(sqlite3.connect(db)) as con, con:
+        con.execute("CREATE TABLE IF NOT EXISTS trials(trial_id TEXT PRIMARY KEY, session_id, mode, sha256)")
+        con.execute("CREATE TABLE IF NOT EXISTS evidence(tid,id,t REAL,point,metric,body,PRIMARY KEY(tid,id))")
+        con.execute("CREATE INDEX IF NOT EXISTS timeline ON evidence(tid,t,id)")
+        old = con.execute("SELECT * FROM trials WHERE trial_id=?", (tid,)).fetchone()
+        key = (tid, sid, m["mode"], m["sha256"])
+        if old:
+            require(old == key)
+            return "unchanged"
+        con.execute("INSERT INTO trials VALUES(?,?,?,?)", key)
+        con.executemany("INSERT INTO evidence VALUES(?,?,?,?,?,?)", rows)
+        return f'{m["mode"]} {tid}: {len(rows)}'
+
+
+def query(con, url):
+    u = urlsplit(url)
+    match = re.fullmatch(r"/api/v1/trials(?:/(T[0-9]+)(/evidence|/timeline)?)?", u.path)
+    if not match:
+        return 404, {"error": "not_found"}
+    tid, route = match.groups()
+    q = parse_qs(u.query, strict_parsing=True, keep_blank_values=True)
+    require(all(len(v) == 1 for v in q.values()))
+    params = {k:v[0] for k,v in q.items()}
+    limit, offset = int(params.pop("limit", 100)), int(params.pop("cursor", 0))
+    require(1 <= limit <= 500 and 0 <= offset <= 2**63-1)
+    if tid:
+        row = con.execute("SELECT * FROM trials WHERE trial_id=?", (tid,)).fetchone()
+        if not row:
+            return 404, {"error":"not_found"}
+        result = dict(row)
+        if not route:
+            require(not params)
+            result["points"] = [dict(r) for r in con.execute(
+                """SELECT point, json_extract(body,'$.validity') validity, count(*) samples,
+                min(t) start_s,max(t) end_s FROM evidence WHERE tid=? GROUP BY point,validity""", (tid,))]
+            return 200, result
+        points = params.pop("points", ",".join(POINTS)).split(",")
+        start, end = float(params.pop("start_s",0)), float(params.pop("end_s",1e300))
+        require(number(start) and number(end) and start <= end and set(points) <= set(POINTS))
+        sql = """SELECT body FROM evidence WHERE tid=? AND t BETWEEN ? AND ?
+                 AND point IN (SELECT value FROM json_each(?))"""
+        args = [tid,start,end,json.dumps(points)]
+        if "metric" in params:
+            sql += " AND metric=?"
+            args.append(params.pop("metric"))
+        sql += " ORDER BY t,id"
+        result["time_axis"] = "trial_offset_s"
+    else:
+        result, args, sql = {}, [], "SELECT * FROM trials WHERE 1"
+        for k,col in (("mode","mode"), ("session","session_id")):
+            if k in params:
+                sql += f" AND {col}=?"
+                args.append(params.pop(k))
+        sql += " ORDER BY trial_id"
+    require(not params)
+    rows = con.execute(sql+" LIMIT ? OFFSET ?", args+[limit+1,offset]).fetchall()
+    result["items"] = [json.loads(r[0]) if tid else dict(r) for r in rows[:limit]]
+    result["next_cursor"] = offset+limit if len(rows)>limit else None
+    return 200, result
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        try:
+            with closing(sqlite3.connect(self.server.db.resolve().as_uri()+"?mode=ro", uri=True)) as con:
+                con.row_factory = sqlite3.Row
+                status, data = query(con, self.path)
+        except ValueError:
+            status, data = 400, {"error":"invalid_query"}
+        except sqlite3.Error:
+            status, data = 503, {"error":"index_unavailable"}
+        body = json.dumps(data, indent=2).encode()
+        self.send_response(status)
+        self.send_header("Content-Type","application/json")
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Length",str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("db", type=Path)
+    parser.add_argument("--import-dir", type=Path)
+    args = parser.parse_args()
+    if args.import_dir:
+        print(ingest(args.db, args.import_dir))
+    else:
+        with HTTPServer(("127.0.0.1",17891), Handler) as server:
+            server.db = args.db
+            server.serve_forever()

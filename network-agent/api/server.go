@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha1"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -11,26 +10,36 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/gorilla/websocket"
+	"github.com/liveassistant/network-agent/collector"
 	"github.com/liveassistant/network-agent/network"
 	"github.com/liveassistant/network-agent/storage"
 )
 
 type Server struct {
-	Interfaces network.InterfaceManager
-	Snapshot   network.SnapshotManager
-	Routes     network.RouteManager
-	Access     network.NetworkAccess
-	Store      storage.Store
-	Token      string
-	Static     http.Handler
-	Logger     *slog.Logger
-	clientsMu  sync.Mutex
-	clients    map[net.Conn]struct{}
-	last       network.Snapshot
+	Interfaces      network.InterfaceManager
+	Snapshot        network.SnapshotManager
+	Routes          network.RouteManager
+	Access          network.NetworkAccess
+	Store           storage.Store
+	Token           string
+	Static          http.Handler
+	Logger          *slog.Logger
+	clientsMu       sync.Mutex
+	clients         map[*websocket.Conn]chan any
+	stateMu         sync.RWMutex
+	selectionMu     sync.Mutex
+	selected        map[string]bool
+	Collector       *collector.Manager
+	Allowed         map[string]bool
+	AuthorizedUntil time.Time
+	nextProbe       time.Time
+	last            network.Snapshot
 }
 
 func NewServer(interfaces network.InterfaceManager, routes network.RouteManager, access network.NetworkAccess, store storage.Store, static http.Handler, logger *slog.Logger) (*Server, error) {
@@ -50,24 +59,34 @@ func NewServer(interfaces network.InterfaceManager, routes network.RouteManager,
 		Token:      base64.RawURLEncoding.EncodeToString(tokenBytes),
 		Static:     static,
 		Logger:     logger,
-		clients:    map[net.Conn]struct{}{},
+		clients:    map[*websocket.Conn]chan any{},
 	}
-	settings, _ := store.Load()
+	settings, err := store.Load()
+	if err != nil {
+		return nil, err
+	}
 	selected := map[string]bool{}
 	for _, id := range settings.InterfaceIDs {
 		selected[id] = true
 	}
-	s.Snapshot.Selected = func(id string) bool {
-		if len(selected) == 0 {
-			return true
-		}
-		return selected[id]
-	}
+	s.selected = selected
+	s.Snapshot.Selected = s.Selected
 	return s, nil
+}
+
+func (s *Server) Selected(id string) bool {
+	s.stateMu.RLock()
+	defer s.stateMu.RUnlock()
+	return len(s.selected) == 0 || s.selected[id]
 }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/trials", evidence)
+	mux.HandleFunc("/api/v1/trials/", evidence)
+	for _, p := range []string{"agents", "agents/", "devices", "devices/", "network/metrics", "network/bindings", "encoder/status", "resources", "topology"} {
+		mux.HandleFunc("/api/v1/"+p, s.status)
+	}
 	mux.HandleFunc("/api/v1/session", s.session)
 	mux.HandleFunc("/api/v1/network/interfaces", s.interfaces)
 	mux.HandleFunc("/api/v1/network/snapshot", s.snapshot)
@@ -76,7 +95,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/network/connectivity", s.connectivity)
 	mux.HandleFunc("/api/v1/events", s.websocket)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+		info := map[string]any{"status": "ok"}
+		if s.Collector != nil {
+			st := s.Collector.Status()
+			info["collector"] = st.Phase
+			info["heartbeat"] = st.Heartbeat
+		}
+		writeJSON(w, http.StatusOK, info)
 	})
 	if s.Static != nil {
 		mux.Handle("/", s.Static)
@@ -100,7 +125,7 @@ func (s *Server) security(next http.Handler) http.Handler {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		if origin := r.Header.Get("Origin"); origin != "" && !allowedOrigin(origin) {
+		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
 			http.Error(w, "forbidden origin", http.StatusForbidden)
 			return
 		}
@@ -116,9 +141,7 @@ func allowedHost(host string) bool {
 	}
 	return h == "127.0.0.1" || h == "localhost" || h == "[::1]" || h == "::1"
 }
-func allowedOrigin(origin string) bool {
-	return strings.HasPrefix(origin, "http://127.0.0.1:") || strings.HasPrefix(origin, "http://localhost:") || origin == "http://127.0.0.1" || origin == "http://localhost"
-}
+
 func (s *Server) authorized(r *http.Request) bool {
 	token := r.Header.Get("X-LiveAssistant-Token")
 	if token == "" {
@@ -145,16 +168,12 @@ func (s *Server) interfaces(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	settings, _ := s.Store.Load()
-	selected := map[string]bool{}
-	for _, id := range settings.InterfaceIDs {
-		selected[id] = true
-	}
 	for i := range items {
-		items[i].Selected = len(selected) == 0 || selected[items[i].ID]
+		items[i].Selected = s.Selected(items[i].ID)
 	}
 	writeJSON(w, 200, map[string]any{"success": true, "data": items})
 }
+
 func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", 405)
@@ -201,16 +220,16 @@ func (s *Server) selection(w http.ResponseWriter, r *http.Request) {
 		}
 		seen[id] = true
 	}
+	s.selectionMu.Lock()
+	defer s.selectionMu.Unlock()
 	if err := s.Store.Save(storage.Settings{InterfaceIDs: req.InterfaceIDs}); err != nil {
 		serverError(w, err)
 		return
 	}
-	s.Snapshot.Selected = func(id string) bool {
-		if len(req.InterfaceIDs) == 0 {
-			return true
-		}
-		return seen[id]
-	}
+	s.stateMu.Lock()
+	s.selected = seen
+	s.last = network.Snapshot{}
+	s.stateMu.Unlock()
 	writeJSON(w, 200, map[string]any{"success": true, "interface_ids": req.InterfaceIDs})
 }
 
@@ -254,18 +273,37 @@ func (s *Server) connectivity(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "interface_id and address are required", 400)
 		return
 	}
+	ap, parseErr := netip.ParseAddrPort(req.Address)
+	if req.Network != "tcp" || parseErr != nil || !s.Allowed[ap.String()] || !s.Selected(req.InterfaceID) || !time.Now().Before(s.AuthorizedUntil) {
+		http.Error(w, "target or interface not authorized", 403)
+		return
+	}
+	s.stateMu.Lock()
+	if time.Now().Before(s.nextProbe) {
+		s.stateMu.Unlock()
+		http.Error(w, "rate limited", 429)
+		return
+	}
+	s.nextProbe = time.Now().Add(time.Second)
+	s.stateMu.Unlock()
 	timeout := 5 * time.Second
 	if req.TimeoutMS > 0 && req.TimeoutMS < 30000 {
 		timeout = time.Duration(req.TimeoutMS) * time.Millisecond
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), timeout)
+	ctx, cancel := context.WithTimeout(r.Context(), min(timeout, time.Until(s.AuthorizedUntil)))
 	defer cancel()
 	started := time.Now()
 	conn, err := s.Access.DialContext(ctx, req.InterfaceID, req.Network, req.Address)
-	result := map[string]any{"interface_id": req.InterfaceID, "network": req.Network, "address": req.Address, "checked_at": started.UTC(), "reachable": err == nil, "tcp_available": err == nil, "elapsed_ms": time.Since(started).Milliseconds()}
+	elapsed := time.Since(started)
+	result := map[string]any{
+		"interface_id": req.InterfaceID, "network": req.Network, "address": req.Address,
+		"checked_at": started.UTC(), "reachable": err == nil, "tcp_available": err == nil,
+		"elapsed_ms": elapsed.Milliseconds(), "tcp_connect_ms": nil,
+	}
 	if err != nil {
 		result["error"] = err.Error()
 	} else {
+		result["tcp_connect_ms"] = float64(elapsed) / float64(time.Millisecond)
 		_ = conn.Close()
 	}
 	writeJSON(w, 200, map[string]any{"success": err == nil, "data": result})
@@ -280,68 +318,75 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", 401)
 		return
 	}
-	key := r.Header.Get("Sec-WebSocket-Key")
-	if key == "" {
-		http.Error(w, "missing websocket key", 400)
-		return
-	}
-	h, ok := w.(http.Hijacker)
-	if !ok {
-		http.Error(w, "websocket unsupported", 500)
-		return
-	}
-	conn, buf, err := h.Hijack()
+	up := websocket.Upgrader{}
+	c, err := up.Upgrade(w, r, nil)
 	if err != nil {
 		return
 	}
-	accept := sha1.Sum([]byte(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
-	_, _ = buf.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + base64.StdEncoding.EncodeToString(accept[:]) + "\r\n\r\n")
-	_ = buf.Flush()
+	defer c.Close()
+	messages := make(chan any, 8)
 	s.clientsMu.Lock()
-	s.clients[conn] = struct{}{}
+	s.clients[c] = messages
 	s.clientsMu.Unlock()
-	defer func() { s.clientsMu.Lock(); delete(s.clients, conn); s.clientsMu.Unlock(); _ = conn.Close() }()
-	if s.last.SnapshotID != "" {
-		_ = writeFrame(conn, map[string]any{"type": "network.snapshot", "data": s.last})
+	defer func() { s.clientsMu.Lock(); delete(s.clients, c); s.clientsMu.Unlock() }()
+	done := make(chan struct{})
+	c.SetReadLimit(1024)
+	go func() {
+		defer close(done)
+		for {
+			if _, _, err := c.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}()
+	s.stateMu.RLock()
+	last := s.last
+	s.stateMu.RUnlock()
+	send := func(msg any) error { c.SetWriteDeadline(time.Now().Add(2 * time.Second)); return c.WriteJSON(msg) }
+	if last.SnapshotID != "" && send(map[string]any{"type": "network.snapshot", "data": last}) != nil {
+		return
 	}
-	buf.Reader.ReadByte() // wait until the browser closes or sends data
+	for {
+		select {
+		case <-done:
+			return
+		case v := <-messages:
+			if send(v) != nil {
+				return
+			}
+		}
+	}
 }
 
 func (s *Server) Broadcast(event network.NetworkEvent) {
+	if event.InterfaceID != "" && !s.Selected(event.InterfaceID) {
+		return
+	}
 	payload := map[string]any{"type": "network.changed", "data": event}
 	s.clientsMu.Lock()
 	defer s.clientsMu.Unlock()
-	for c := range s.clients {
-		if err := writeFrame(c, payload); err != nil {
-			_ = c.Close()
+	for c, ch := range s.clients {
+		select {
+		case ch <- payload:
+		default:
+			c.Close()
 			delete(s.clients, c)
 		}
 	}
 }
-func (s *Server) SetLast(snapshot network.Snapshot) { s.last = snapshot }
-func writeFrame(conn net.Conn, value any) error {
-	b, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-	frame := []byte{0x81}
-	n := len(b)
-	if n < 126 {
-		frame = append(frame, byte(n))
-	} else if n <= 65535 {
-		frame = append(frame, 126, byte(n>>8), byte(n))
-	} else {
-		frame = append(frame, 127, 0, 0, 0, 0, byte(n>>24), byte(n>>16), byte(n>>8), byte(n))
-	}
-	frame = append(frame, b...)
-	_, err = conn.Write(frame)
-	return err
+
+func (s *Server) SetLast(snapshot network.Snapshot) {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	s.last = snapshot
 }
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
+
 func serverError(w http.ResponseWriter, err error) {
 	writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "error": err.Error()})
 }

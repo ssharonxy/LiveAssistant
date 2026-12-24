@@ -31,15 +31,27 @@ func (m SystemRouteManager) BestRoute(ctx context.Context, target string) (*Rout
 	}
 	defer conn.Close()
 	local := conn.LocalAddr().(*net.UDPAddr)
-	items, _ := m.Interfaces.GetInterfaces()
+	var items []NetworkInterfaceInfo
+	if _, system := m.Interfaces.(SystemInterfaceManager); system {
+		items, err = listInterfaces(false)
+	} else {
+		items, err = m.Interfaces.GetInterfaces()
+	}
+	if err != nil {
+		return nil, err
+	}
+	result := &RouteInfo{Target: target, Source: local.IP.String()}
 	for _, iface := range items {
 		for _, addr := range append(iface.IPv4, iface.IPv6...) {
 			if addr.Address == local.IP.String() {
-				return &RouteInfo{Target: target, InterfaceID: iface.ID, InterfaceName: iface.Name, Source: local.IP.String()}, nil
+				if result.InterfaceID != "" && result.InterfaceID != iface.ID {
+					return nil, fmt.Errorf("ambiguous route interface")
+				}
+				result.InterfaceID, result.InterfaceName = iface.ID, iface.Name
 			}
 		}
 	}
-	return &RouteInfo{Target: target, Source: local.IP.String()}, nil
+	return result, nil
 }
 
 func (m SystemRouteManager) DefaultRoute(ctx context.Context) (*RouteInfo, error) {

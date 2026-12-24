@@ -1,0 +1,20 @@
+{
+  "session_id": "S001",
+  "trial_id": "T017",
+  "collector_id": "mac01",
+  "mode": "LIVE",
+  "graph_rev": "g1",
+  "stream_session_id": "stream01",
+  "output_dir": "/replace/authorized-local-ssd",
+  "clock_source": "replace_with_measured_source",
+  "clock_error_ms": null,
+  "authorized_until": "2000-01-01T00:00:00Z",
+  "allowed_tcp": [],
+  "sources": [
+    {"source_id":"uplink","point_id":"N1","adapter":"network","boundary":"sender","interface":"en0","target_ip":"192.0.2.10","verified":false},
+    {"source_id":"encoder","point_id":"D1","adapter":"obs","boundary":"sender","obs_url":"ws://127.0.0.1:4455","password_env":"LIVEASSISTANT_OBS_PASSWORD","verified":false},
+    {"source_id":"mix_in","point_id":"A1","adapter":"dm3s","boundary":"pre_mute","snapshot_file":"/replace/authorized-snapshots/a1.json","metrics":{"channel_on":"boolean","level":"dBFS"},"verified":false},
+    {"source_id":"mix_out","point_id":"A2","adapter":"dm3s","boundary":"bus","snapshot_file":"/replace/authorized-snapshots/a2.json","metrics":{"level":"dBFS"},"verified":false},
+    {"source_id":"switch_in","point_id":"A3","adapter":"atem","boundary":"pre_switch","snapshot_file":"/replace/authorized-snapshots/a3.json","metrics":{"audio_on":"boolean","afv":"boolean","level":"dBFS"},"verified":false}
+  ]
+}

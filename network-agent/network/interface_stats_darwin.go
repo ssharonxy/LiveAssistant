@@ -1,36 +1,47 @@
-//go:build darwin
-
 package network
 
 import (
+	"context"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func interfaceStats() map[string]NetworkInterfaceInfo {
-	result := map[string]NetworkInterfaceInfo{}
-	output, err := exec.Command("/usr/sbin/netstat", "-ib").Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 750*time.Millisecond)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "/usr/sbin/netstat", "-ibn").Output()
 	if err != nil {
-		return result
+		return nil
 	}
-	for _, line := range strings.Split(string(output), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) < 10 || !strings.HasPrefix(fields[2], "<Link#") {
+	return parseStats(string(out))
+}
+
+// A link without a hardware address has no Address column in netstat.
+func parseStats(out string) map[string]NetworkInterfaceInfo {
+	result := make(map[string]NetworkInterfaceInfo)
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 10 || !strings.HasPrefix(f[2], "<Link#") {
 			continue
 		}
-		values := make([]uint64, 6)
-		valid := true
-		for i, index := range []int{4, 5, 6, 7, 8, 9} {
-			value, parseErr := strconv.ParseUint(fields[index], 10, 64)
-			if parseErr != nil {
-				valid = false
+		start := 3
+		if strings.Contains(f[3], ":") {
+			start++
+		}
+		var v [6]uint64
+		good := true
+		for i := range v {
+			n, err := strconv.ParseUint(f[start+i], 10, 64)
+			if err != nil {
+				good = false
 				break
 			}
-			values[i] = value
+			v[i] = n
 		}
-		if valid {
-			result[fields[0]] = NetworkInterfaceInfo{RXPackets: values[0], RXErrors: values[1], RXBytes: values[2], TXPackets: values[3], TXErrors: values[4], TXBytes: values[5]}
+		if good {
+			result[strings.TrimSuffix(f[0], "*")] = NetworkInterfaceInfo{CountersValid: true, RXPackets: v[0], RXErrors: v[1], RXBytes: v[2], TXPackets: v[3], TXErrors: v[4], TXBytes: v[5]}
 		}
 	}
 	return result

@@ -3,14 +3,35 @@
 package network
 
 import (
+	"context"
 	"os/exec"
 	"strings"
+	"sync"
+	"time"
 )
 
 // networksetup is a read-only system utility. It provides the physical-port
 // mapping that net.Interfaces cannot expose on macOS.
+var hardwareCache struct {
+	sync.Mutex
+	expires time.Time
+	data    map[string]string
+}
+
 func interfaceTypeOverrides() map[string]string {
-	output, err := exec.Command("/usr/sbin/networksetup", "-listallhardwareports").Output()
+	hardwareCache.Lock()
+	defer hardwareCache.Unlock()
+	if time.Now().Before(hardwareCache.expires) {
+		return hardwareCache.data
+	}
+	hardwareCache.data = readHardware()
+	hardwareCache.expires = time.Now().Add(30 * time.Second)
+	return hardwareCache.data
+}
+func readHardware() map[string]string {
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, "/usr/sbin/networksetup", "-listallhardwareports").Output()
 	if err != nil {
 		return map[string]string{}
 	}

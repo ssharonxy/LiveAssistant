@@ -25,14 +25,21 @@ func (m SnapshotManager) Capture(ctx context.Context) (Snapshot, error) {
 		items[i].Selected = m.Selected == nil || m.Selected(items[i].ID)
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
-	route, _ := m.Routes.DefaultRoute(ctx)
+	route, err := m.Routes.DefaultRoute(ctx)
+	routeError := ""
+	if err != nil {
+		routeError = "unavailable"
+	}
+	for i := range items {
+		items[i].IsDefault = route != nil && route.InterfaceID == items[i].ID
+	}
 	when := time.Now().UTC()
 	h := sha256.New()
 	_, _ = fmt.Fprintf(h, "%s:%d:%d", runtime.GOOS, when.UnixNano(), len(items))
 	for _, item := range items {
 		_, _ = fmt.Fprintf(h, ":%s:%s:%s:%d", item.ID, item.Status, item.Type, item.Index)
 	}
-	return Snapshot{SnapshotID: "snapshot-" + hex.EncodeToString(h.Sum(nil))[:12], Platform: runtime.GOOS, CapturedAt: when, Interfaces: items, DefaultRoute: route}, nil
+	return Snapshot{SnapshotID: "snapshot-" + hex.EncodeToString(h.Sum(nil))[:12], Platform: runtime.GOOS, CapturedAt: when, Interfaces: items, DefaultRoute: route, RouteError: routeError}, nil
 }
 
 func Diff(previous, current Snapshot) []NetworkEvent {
@@ -66,6 +73,9 @@ func Diff(previous, current Snapshot) []NetworkEvent {
 		if _, ok := newItems[id]; !ok {
 			events = append(events, NetworkEvent{Type: InterfaceRemoved, InterfaceID: id, Timestamp: current.CapturedAt})
 		}
+	}
+	if previous.RouteError != "" || current.RouteError != "" {
+		return events
 	}
 	if routeKey(previous.DefaultRoute) != routeKey(current.DefaultRoute) {
 		events = append(events, NetworkEvent{Type: RouteChanged, Timestamp: current.CapturedAt})

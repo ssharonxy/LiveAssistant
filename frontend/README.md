@@ -8,6 +8,8 @@ LiveAssistant 轻量级直播助手 AI Agent - HTML 原型
 5. assistant.html 诊断中心：Agent 执行步骤、工具调用、证据引用、根因候选、置信程度、建议操作
 6. audit.html    审计记录：任务、用户确认、工具调用参数、配置变更占位及执行结果
 
-使用网络接入管理：在仓库根目录执行 `go run ./network-agent`，然后打开 `http://127.0.0.1:17890/network.html`。Agent 默认仅监听本机回环地址。其他页面仍可直接打开作为静态原型。
+7. network.html  网络接入、实际出口、接口选择、路由和授权检测
 
-网络接入页面通过 Go Agent 读取本机接口、路由、快照变化并执行指定接口 TCP 检测。页面不会修改系统 IP、网关、Wi-Fi、VLAN 或桥接配置。其他页面仍使用演示数据。
+在仓库根目录执行 `go run ./network-agent`，打开 http://127.0.0.1:17890/network.html 。使用 `-record` 启用采集任务，详见 [Agent A 使用说明](../network-agent/README.md)。
+
+设备、拓扑、直播监测与网络接入页面从同源 Go 服务读取状态。直播监测还可查询本机 Python 索引。页面区分模拟记录、现场记录和归档回放，原型示例单独折叠。总览、诊断与审计仍是演示页面。直接打开 HTML 文件无法接入 API。

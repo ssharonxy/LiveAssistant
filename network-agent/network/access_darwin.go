@@ -13,8 +13,8 @@ const (
 	ipv6BoundIf = 125
 )
 
-func configureDialer(d *net.Dialer, iface *NetworkInterfaceInfo, network string) {
-	d.Control = func(_, _ string, c syscall.RawConn) error {
+func configureDialer(d *net.Dialer, iface *NetworkInterfaceInfo, _ string) {
+	d.Control = func(network, _ string, c syscall.RawConn) error {
 		var controlErr error
 		err := c.Control(func(fd uintptr) {
 			level, option := syscall.IPPROTO_IP, ipBoundIf

@@ -1,0 +1,17 @@
+.observation{margin:0 0 18px;overflow-wrap:anywhere}
+.agent-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.agent-title h2{font-size:17px;margin:0}
+#source-mode{border:1px solid #354b67;border-radius:14px;padding:5px 10px;color:#a7ceff;font-size:12px}
+#source-mode[data-mode=MOCK],.observation .partial{color:#ffd182}
+#source-mode[data-mode=LIVE],.observation .valid{color:#79dfbe}
+.observation .muted{font-size:13px;line-height:1.65}
+.observation table{min-width:610px;width:100%;font-variant-numeric:tabular-nums}
+.observation td{line-height:1.7;vertical-align:top;max-width:430px;white-space:normal}
+.observation .table{max-height:420px;overflow:auto;margin-top:12px}
+.observation th{background:#132239;position:sticky;top:0}
+.observation .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.observation input{width:94px}
+.observation .value{display:inline-block;margin-right:14px}
+.observation .field{max-width:100%}
+details>summary{font-size:13px;cursor:pointer;color:#f4cb78;margin:18px 0}
+@media(max-width:850px){.side .nav a::first-letter{font-size:16px}.top{height:auto;gap:12px;flex-wrap:wrap}.side{min-width:54px}}

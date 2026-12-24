@@ -1,7 +1,13 @@
-//go:build !darwin
+//go:build !darwin && !linux
 
 package network
 
-import "net"
+import (
+	"errors"
+	"net"
+	"syscall"
+)
 
-func configureDialer(_ *net.Dialer, _ *NetworkInterfaceInfo, _ string) {}
+func configureDialer(d *net.Dialer, _ *NetworkInterfaceInfo, _ string) {
+	d.Control = func(string, string, syscall.RawConn) error { return errors.New("interface binding unsupported") }
+}

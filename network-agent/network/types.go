@@ -28,23 +28,25 @@ type IPAddressInfo struct {
 }
 
 type NetworkInterfaceInfo struct {
-	ID         string          `json:"id"`
-	Name       string          `json:"name"`
-	Index      int             `json:"index"`
-	Type       string          `json:"type"`
-	Status     string          `json:"status"`
-	MACAddress string          `json:"mac_address,omitempty"`
-	IPv4       []IPAddressInfo `json:"ipv4"`
-	IPv6       []IPAddressInfo `json:"ipv6"`
-	MTU        int             `json:"mtu"`
-	IsDefault  bool            `json:"is_default"`
-	Selected   bool            `json:"selected"`
-	RXBytes    uint64          `json:"rx_bytes,omitempty"`
-	TXBytes    uint64          `json:"tx_bytes,omitempty"`
-	RXPackets  uint64          `json:"rx_packets,omitempty"`
-	TXPackets  uint64          `json:"tx_packets,omitempty"`
-	RXErrors   uint64          `json:"rx_errors,omitempty"`
-	TXErrors   uint64          `json:"tx_errors,omitempty"`
+	ID            string          `json:"id"`
+	Name          string          `json:"name"`
+	Index         int             `json:"index"`
+	Type          string          `json:"type"`
+	Status        string          `json:"status"`
+	MACAddress    string          `json:"mac_address,omitempty"`
+	IPv4          []IPAddressInfo `json:"ipv4"`
+	IPv6          []IPAddressInfo `json:"ipv6"`
+	MTU           int             `json:"mtu"`
+	IsDefault     bool            `json:"is_default"`
+	Selected      bool            `json:"selected"`
+	CountersValid bool            `json:"counters_valid"`
+	TXDropped     *uint64         `json:"tx_dropped,omitempty"`
+	RXBytes       uint64          `json:"rx_bytes,omitempty"`
+	TXBytes       uint64          `json:"tx_bytes,omitempty"`
+	RXPackets     uint64          `json:"rx_packets,omitempty"`
+	TXPackets     uint64          `json:"tx_packets,omitempty"`
+	RXErrors      uint64          `json:"rx_errors,omitempty"`
+	TXErrors      uint64          `json:"tx_errors,omitempty"`
 }
 
 type Snapshot struct {
@@ -52,6 +54,7 @@ type Snapshot struct {
 	Platform     string                 `json:"platform"`
 	CapturedAt   time.Time              `json:"captured_at"`
 	Interfaces   []NetworkInterfaceInfo `json:"interfaces"`
+	RouteError   string                 `json:"route_error,omitempty"`
 	DefaultRoute *RouteInfo             `json:"default_route,omitempty"`
 }
 
