@@ -1,0 +1,203 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/liveassistant/network-agent/ipam"
+)
+
+type planRequest struct {
+	Base     *uint64       `json:"base_revision"`
+	Plan     *ipam.Plan    `json:"plan"`
+	Action   string        `json:"action"`
+	Subnet   string        `json:"subnet_id"`
+	Division ipam.Division `json:"division"`
+	Author   string        `json:"author"`
+	Reason   string        `json:"reason"`
+	CSV      *string       `json:"csv"`
+}
+
+func planningError(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]any{"error": msg})
+}
+
+func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api/v1/ipam/")
+	methods := map[string]string{"tools": "POST", "plan": "GET", "history": "GET", "export": "GET", "preview": "POST", "import-preview": "POST", "draft": "PUT", "confirm": "POST"}
+	if methods[path] == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != methods[path] {
+		planningError(w, 405, "请求方式错误")
+		return
+	}
+	var db ipam.State
+	if path != "confirm" && path != "draft" {
+		var err error
+		db, err = s.IPAM.Read()
+		if err != nil {
+			planningError(w, 503, "无法读取台账，请检查文件与权限。未覆盖原文件。")
+			return
+		}
+	}
+	if r.Method == "GET" {
+		servePlan(w, r, path, db)
+		return
+	}
+	var in planRequest
+	data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
+	if e != nil {
+		planningError(w, 413, "请求过大")
+		return
+	}
+	if ipam.Decode(data, &in) != nil {
+		planningError(w, 400, "规划字段或 JSON 格式无效")
+		return
+	}
+	if path == "confirm" || path == "draft" {
+		if in.Base == nil || (path == "draft") != (in.Plan != nil) {
+			planningError(w, 400, "请提供正确的草案和版本号")
+			return
+		}
+		state, report, e := s.IPAM.Update(*in.Base, in.Plan, in.Author, in.Reason)
+		switch {
+		case errors.Is(e, ipam.ErrConflict), errors.Is(e, ipam.ErrNoDraft):
+			planningError(w, 409, e.Error())
+		case errors.Is(e, ipam.ErrLarge):
+			planningError(w, 413, e.Error())
+		case errors.Is(e, ipam.ErrInvalid):
+			writeJSON(w, 422, map[string]any{"error": e.Error(), "report": report})
+		case e != nil:
+			planningError(w, 503, "保存失败，请检查存储权限与容量")
+		default:
+			planResponse(w, state, report)
+		}
+		return
+	}
+	if in.Base != nil && *in.Base != db.Revision {
+		planningError(w, 409, ipam.ErrConflict.Error())
+		return
+	}
+	// The preview routes only accept data. They never update storage or contact devices.
+	plan := db.Working()
+	if in.Plan != nil {
+		plan = *in.Plan
+	}
+	if e := plan.CheckShape(); e != nil {
+		planningError(w, 400, e.Error())
+		return
+	}
+	var report ipam.Report
+	switch path {
+	case "tools":
+		s.planningTool(w, plan, in, db.Revision)
+		return
+	case "import-preview":
+		if in.CSV != nil {
+			plan, report = ipam.MergeCSV(plan, *in.CSV)
+		} else if in.Plan != nil {
+			if len(plan.Subnets) == 0 && len(plan.Ports) == 0 {
+				planningError(w, 400, "导入的规划为空，请检查 JSON 文件")
+				return
+			}
+			report = ipam.Validate(plan)
+		} else {
+			planningError(w, 400, "请选择 CSV 或 JSON")
+			return
+		}
+	case "preview":
+		switch in.Action {
+		case "", "validate":
+			report = ipam.Validate(plan)
+		case "allocate":
+			plan, report = ipam.Allocate(plan, in.Subnet)
+		case "split":
+			plan, report = ipam.Split(plan, in.Division)
+		default:
+			planningError(w, 400, "不支持的规划动作")
+			return
+		}
+	}
+	if in.Base != nil {
+		report.CheckLocks(db.Working(), plan)
+	}
+	writeJSON(w, 200, map[string]any{"plan": plan, "report": report, "revision": db.Revision, "applicable": report.OnlyPending()})
+}
+func planResponse(w http.ResponseWriter, db ipam.State, report ipam.Report) {
+	writeJSON(w, 200, map[string]any{"revision": db.Revision, "draft": db.Draft, "current": db.Current(), "report": report})
+}
+func servePlan(w http.ResponseWriter, r *http.Request, path string, db ipam.State) {
+	if path == "plan" {
+		planResponse(w, db, ipam.Validate(db.Working()))
+		return
+	}
+	q := r.URL.Query()
+	if path == "history" && !q.Has("revision") {
+		cursor, limit := 0, 25
+		var e error
+		if q.Has("cursor") {
+			cursor, e = strconv.Atoi(q.Get("cursor"))
+		}
+		if e == nil && q.Has("limit") {
+			limit, e = strconv.Atoi(q.Get("limit"))
+		}
+		if e != nil || cursor < 0 || cursor > len(db.History) || limit <= 0 || limit > 100 {
+			planningError(w, 400, "分页参数无效")
+			return
+		}
+		items := []map[string]any{}
+		for i := len(db.History) - 1 - cursor; i >= 0 && len(items) < limit; i-- {
+			v := db.History[i]
+			items = append(items, map[string]any{"revision": v.Revision, "updated_at": v.At, "author": v.Author, "reason": v.Reason, "subnets": len(v.Plan.Subnets), "ports": len(v.Plan.Ports)})
+		}
+		writeJSON(w, 200, map[string]any{"items": items, "total": len(db.History)})
+		return
+	}
+	v := db.Current()
+	if q.Has("revision") {
+		rev, err := strconv.ParseUint(q.Get("revision"), 10, 64)
+		if err != nil {
+			planningError(w, 400, "版本号无效")
+			return
+		}
+		v = nil
+		for i := range db.History {
+			if db.History[i].Revision == rev {
+				v = &db.History[i]
+				break
+			}
+		}
+	}
+	if v == nil {
+		planningError(w, 404, "尚无该确认版本")
+		return
+	}
+	if path == "history" {
+		writeJSON(w, 200, v)
+		return
+	}
+	format := q.Get("format")
+	switch format {
+	case "csv":
+		b, err := ipam.CSV(v.Plan)
+		if err != nil {
+			planningError(w, 422, "导出失败")
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", "attachment; filename=interfaces.csv")
+		io.WriteString(w, b)
+	case "json", "":
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Disposition", "attachment; filename=plan.json")
+		json.NewEncoder(w).Encode(v.Plan)
+	default:
+		planningError(w, 400, "请选择 CSV 或 JSON")
+	}
+}

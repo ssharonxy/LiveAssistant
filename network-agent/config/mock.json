@@ -1,0 +1,14 @@
+{
+  "session_id":"S001", "trial_id":"T101", "collector_id":"demo01",
+  "mode":"MOCK", "graph_rev":"g1", "stream_session_id":"stream01",
+  "clock_error_ms":10, "clock_source":"simulated",
+  "output_dir":"/tmp/liveassistant-demo", "segment_s":60,
+  "edges":[{"from":"input","to":"output","kind":"audio","verified":true},{"from":"output","to":"switch","kind":"audio","verified":false}],
+  "sources":[
+    {"source_id":"uplink","point_id":"N1","adapter":"mock","boundary":"egress","verified":true,"metrics":{"tx_bytes":"bytes","tx_bps":"bps"}},
+    {"source_id":"encoder","point_id":"D1","adapter":"mock","boundary":"sender","verified":true,"metrics":{"outputActive":"boolean","outputBytes":"bytes"}},
+    {"source_id":"input","point_id":"A1","adapter":"mock","boundary":"pre_mute","verified":true,"metrics":{"level":"dBFS","channel_on":"boolean"}},
+    {"source_id":"output","point_id":"A2","adapter":"mock","boundary":"bus","verified":true,"metrics":{"level":"dBFS"}},
+    {"source_id":"switch","point_id":"A3","adapter":"mock","boundary":"pre_switch","verified":false,"metrics":{"audio_on":"boolean"}}
+  ]
+}

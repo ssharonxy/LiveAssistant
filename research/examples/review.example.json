@@ -1,0 +1,6 @@
+{
+  "mode":"REPLAY","trial_id":"T1001","session_id":"S001","group":"E1","operator":"op01",
+  "reviewer":"review02","outcome":"uncertain","verified":false,"recovery_verified":false,
+  "identifiable":false,"bounds":null,"interval_s":null,"confidence":"low","references":[],
+  "growth_s":null,"slope":null
+}

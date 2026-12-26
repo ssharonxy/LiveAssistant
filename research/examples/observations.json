@@ -1,0 +1,11 @@
+{
+  "reviewer_id":"observer01",
+  "anchors":[
+    {"content_s":30,"segment":1,"times":{"P1":30,"P2":31,"P3":33,"A1":30},"confidence":0.95,"error_s":0.08},
+    {"content_s":31,"segment":1,"times":{"P1":31,"P2":32,"P3":34,"A1":31},"confidence":0.95,"error_s":0.08}
+  ],
+  "marks":[
+    {"point":"A1","content_s":30,"metric":"target_speech","value":true},
+    {"point":"P3","content_s":30,"metric":"target_speech","value":true}
+  ]
+}

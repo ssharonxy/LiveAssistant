@@ -1,0 +1,81 @@
+#ip-tabs{display:flex;gap:24px;margin-bottom:20px;border-bottom:1px solid #293d58}
+#ip-tabs a{padding:9px 0 12px;color:#a6b8d1;border-bottom:3px solid transparent}
+#ip-tabs a[aria-current=true]{border-color:#69adff;color:#91c8ff}
+#ipam{line-height:1.55;overflow-wrap:anywhere;--line:#324966;--text:#a9bed9}
+#ipam [hidden]{display:none!important}
+#ipam .ip-panel,#ipam dialog{border:1px solid #2c415f;background:#112138;color:#e7effc;border-radius:13px;padding:19px;min-width:0}
+#ipam .ip-panel{margin:0 0 16px}
+#ipam .ip-line,#ipam .ip-spread,#ipam .ip-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#ipam .ip-spread{justify-content:space-between}
+#ipam .ip-tools{margin:12px 0}
+#ipam .ip-form,#ipam .ip-duo,#ipam .ip-columns,#ipam .ip-groups{display:grid;gap:13px;align-items:start}
+#ipam .ip-duo{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ipam .ip-columns{grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr);gap:16px}
+#ipam .ip-groups{grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
+#ipam h2,#ipam h3,#ipam p{margin:0}
+#ipam h2{font-size:18px}
+#ipam h3{font-size:15px}
+#ipam small,#ipam .hint,#ipam label{font-size:13px;color:var(--text)}
+#ipam label{min-width:0;display:grid;gap:5px}
+#ipam label.ip-check{display:flex;gap:6px;align-items:center}
+#ipam :is(input,select,textarea,button,.ip-link){max-width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;background:#0b182b;color:#e5efff;padding:8px 11px;font:inherit;font-size:13px}
+#ipam :is(button,.ip-link){background:#1b314e;cursor:pointer}
+#ipam :is(button,.ip-link):hover{border-color:#74b1fb}
+#ipam input[type=checkbox]{width:16px;height:16px;accent-color:#468eea}
+#ipam textarea{resize:vertical;min-height:66px}
+#ipam button.primary{background:#2269c5;border-color:#438ae2;color:white}
+#ipam button.danger{color:#ffa7a7}
+#ipam button:disabled{cursor:default;opacity:.5}
+#ipam :focus-visible,#ip-tabs a:focus-visible{outline:2px solid #a5d3ff;outline-offset:2px}
+#ipam .ip-tag{color:#a3ccff;background:#203d61;font-size:12px;padding:4px 10px;border-radius:8px}
+#ipam .ip-note{background:#142e48;border-radius:8px;color:#b6d9fc;padding:11px 13px;font-size:13px}
+#ipam .ip-note:empty{display:none}
+#ipam .warn{background:#40311e;color:#ffd490}
+#ipam .error{background:#482930;color:#ffc6c8}
+#ipam .ok{background:#113b38;color:#97e5c4}
+#ipam .ip-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;border-block:1px solid var(--line);padding:14px 0;margin:16px 0}
+#ipam .ip-metrics b{font-size:24px;display:block;font-variant-numeric:tabular-nums}
+#ipam .ip-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:14px 0}
+#ipam .ip-grid button{padding:8px 0;font-variant-numeric:tabular-nums;border-color:transparent}
+#ipam .ip-grid button:hover,#ipam .ip-grid button.selected{outline:2px solid #d8ebff}
+#ipam .ip-key{font-size:12px;color:#c8d7ef}
+#ipam .ip-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+#ipam .fixed{background:#27588d;color:#dbedff}
+#ipam .free{background:#1c354a;color:#bfd5e9}
+#ipam .dhcp{background:#145151;color:#b2f1e4}
+#ipam .gateway{background:#463c69;color:#ecdfff}
+#ipam .reserved{background:#573f25;color:#ffda9f}
+#ipam .observed{background:#633848;color:#ffd9e4}
+#ipam .edge{background:repeating-linear-gradient(135deg,#344257,#344257 4px,#243248 4px,#243248 8px);color:#cfdaec}
+#ipam .ip-table{overflow:auto;max-height:400px;margin:10px 0}
+#ipam th{position:sticky;top:0;background:#1b304d;z-index:1}
+#ipam td,#ipam th{padding:10px;max-width:330px;white-space:normal;min-width:78px}
+#ipam td button{padding:5px 9px}
+#ipam dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;box-shadow:0 20px 90px #0008}
+#ipam dialog::backdrop{background:#050e1cc9}
+#ipam dialog .ip-foot{position:sticky;bottom:-19px;padding:13px 0;background:#112138;border-top:1px solid var(--line)}
+#ipam .ip-node{border-bottom:1px solid #263d58;padding:10px 0}
+#ipam .ip-node a{color:#97c9ff}
+#ipam .ip-empty{padding:24px 0;max-width:710px}
+#ipam .ip-empty h2{font-size:21px;margin-bottom:8px}
+#ipam .ip-group{border-top:3px solid #589eef}
+#ipam .ip-group:nth-child(3n+2){border-top-color:#4cbfb4}
+#ipam .ip-group:nth-child(3n){border-top-color:#dba765}
+#ipam .ip-group .ip-ports{max-height:360px;overflow:auto}
+#ipam .ip-message:not(:empty){margin:12px 0}
+#ipam .ip-control{flex:1;max-width:350px}
+#ipam .ip-issues{max-height:200px;overflow:auto;margin-bottom:14px}
+#ipam .ip-issues div+div{margin-top:5px}
+#ipam .ip-need{display:grid;grid-template-columns:1.4fr repeat(4,1fr) auto auto;gap:5px;align-items:end}
+#ipam .ip-need input{padding:8px 5px}
+@media(max-width:1100px){#ipam .ip-columns{grid-template-columns:1fr}}
+@media(max-width:650px){
+ #ipam .ip-duo{grid-template-columns:1fr}
+ #ipam .ip-panel,#ipam dialog{padding:12px}
+ #ipam .ip-metrics{grid-template-columns:repeat(2,1fr)}
+ #ipam .ip-grid{gap:4px}
+ #ipam .ip-grid button{font-size:12px}
+ #ipam .ip-need{grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);padding-bottom:12px}
+ #ipam .ip-control{flex:1 1 100%}
+ #ipam dialog .ip-foot{bottom:-12px}
+}

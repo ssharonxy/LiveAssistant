@@ -1,0 +1,10 @@
+{
+  "index":"/replace/private/replay.db",
+  "research_dir":"/replace/LiveAssistant/research",
+  "profiles":[
+    {"trial_id":"T1001","agent_a":"/replace/private/agent.local.json","agent_b":"/replace/private/media.local.json",
+     "assembly":"/replace/private/study.json","observations":"/replace/private/observations.json",
+     "additional_a":[],"additional_b":[]},
+    {"trial_id":"T1002"}
+  ]
+}

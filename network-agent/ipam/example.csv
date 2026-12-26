@@ -1,0 +1,5 @@
+device_id,device_name,port_id,scope_id,subnet_id,mode,ip,locked
+ENC01,主编码器,MGMT,main,mgmt,static,10.83.6.8,false
+CTL01,控制台,LAN,main,mgmt,static,,false
+TAB01,返看平板,WiFi,main,mgmt,dhcp,,false
+MIC01,话筒,XLR,,,none,,false

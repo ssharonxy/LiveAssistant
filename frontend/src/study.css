@@ -1,0 +1,33 @@
+#study{max-width:1480px;line-height:1.6}
+#study .card{margin-bottom:18px;padding:20px;min-width:0}
+#study h1{font-size:24px;margin:0 0 4px}
+#study h2{font-size:17px;margin:0}
+#study h3{font-size:14px;margin:18px 0 8px;color:#b9cee9}
+#study input,#study select,#study button{font:inherit;color:inherit;background:#0d192a;border:1px solid #354b67;border-radius:7px;padding:8px 11px;min-width:0;max-width:100%}
+#study button{cursor:pointer;background:#1b304b}
+#study .primary{background:#2062b5;border-color:#4181d8}
+#study button:disabled{opacity:.55;cursor:default}
+#study button:hover:enabled{border-color:#65afff}
+#study :focus-visible{outline:2px solid #70c3ff}
+#study .spread,#study .controls,#study .bar,#mask,#refs{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#study .spread{justify-content:space-between}
+#study .bar{align-items:end}
+#study .bar>label{display:grid;gap:4px;color:#bad1e9;font-size:13px}
+#study .wide,#question{width:100%}
+#study input[type=number]{width:88px}
+#study input[type=range]{flex:1;min-width:120px;accent-color:#70b4ff;padding:0}
+#study input[type=checkbox]{vertical-align:middle}
+#study summary{color:#a9c4df;cursor:pointer;font-size:13px}
+#study #players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+#study video{display:block;background:#09111d;width:100%;aspect-ratio:16/9;border-radius:8px;margin:8px 0}
+#study figure{margin:0;min-width:0}
+#study figcaption,#quality,#time{color:#96afcb;font-size:12px;font-variant-numeric:tabular-nums}
+#quality,#status{margin-top:14px;overflow-wrap:anywhere}
+#status{color:#a8c7ea}
+#mode-label{background:#263953;color:#ffd792;border-radius:20px;padding:5px 13px;font-size:12px}
+#study #refs button{padding:4px 8px;font-size:12px}
+#study pre{overflow:auto;max-height:250px;font-size:12px;background:#0d192a;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+#study #note{flex:1;min-width:160px}
+#study canvas{width:100%;height:190px;background:#0d192a;border-radius:8px}
+@media(max-width:850px){#study #players{grid-template-columns:1fr}#study .head{flex-wrap:wrap}#study .card{padding:12px}.side .nav a::first-letter{font-size:16px}.top{height:auto;flex-wrap:wrap;gap:8px}}
+#study .route button.suspect{border-color:#f7bc53;color:#ffcf7f;background:#40351f}#study .route{display:flex;gap:8px;flex-wrap:wrap;align-items:center}

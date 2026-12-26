@@ -1,0 +1,9 @@
+.DS_Store
+
+# Local collector settings, experimental data and private review material
+/network-agent/config/*.local.json
+/obs/
+/archive/
+/truth_private/
+/research/*.db*
+/research/__pycache__/
