@@ -218,10 +218,8 @@ func (p *pool) capacity() Capacity {
 	}
 	p.free = gaps(p.network.hosts(), used)
 	c.Available = count(p.free)
-	if c.Usable > 254 {
-		for _, g := range p.free {
-			c.Intervals = append(c.Intervals, Interval{address(g.lo), address(g.hi - 1)})
-		}
+	for _, g := range p.free {
+		c.Intervals = append(c.Intervals, Interval{address(g.lo), address(g.hi - 1)})
 	}
 	if len(p.free) > 0 {
 		c.Candidate = address(p.free[0].lo)
@@ -421,6 +419,23 @@ func inspect(plan Plan) (Report, map[string]*pool) {
 
 // Allocate fills only unassigned static ports, in stable order, atomically.
 func Allocate(plan Plan, subnet string) (Plan, Report) {
+	return allocate(plan, subnet, nil)
+}
+
+// AllocateSelected restricts only the targets, never the occupancy data.
+func AllocateSelected(plan Plan, subnet string, keys []string) (Plan, Report) {
+	selected := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		selected[key] = true
+	}
+	if subnet == "" || len(keys) == 0 || len(selected) != len(keys) {
+		r := Validate(plan)
+		r.fail(subnet, "port_keys", "BAD_TARGET", "请勾选同一子网中不重复的待分配网口")
+		return plan, r
+	}
+	return allocate(plan, subnet, selected)
+}
+func allocate(plan Plan, subnet string, selected map[string]bool) (Plan, Report) {
 	r, pools := inspect(plan)
 	if !r.OnlyPending() {
 		return plan, r
@@ -434,10 +449,14 @@ func Allocate(plan Plan, subnet string) (Plan, Report) {
 	var order []int
 	needed := map[string]int{}
 	for i, a := range plan.Ports {
-		if a.Mode == "static" && a.IP == "" && (subnet == "" || a.Subnet == subnet) {
+		if a.Mode == "static" && !a.Locked && a.IP == "" && (subnet == "" || a.Subnet == subnet) && (selected == nil || selected[a.Key()]) {
 			order = append(order, i)
 			needed[a.Subnet]++
 		}
+	}
+	if selected != nil && len(order) != len(selected) {
+		r.fail(subnet, "port_keys", "BAD_TARGET", "网口不存在、属于其他子网、已锁定或不再待分配，请重新勾选")
+		return plan, r
 	}
 	for _, c := range r.Statistics {
 		if missing := needed[c.ID] - int(c.Available); missing > 0 {

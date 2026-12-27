@@ -20,6 +20,8 @@ var ErrInvalid = errors.New("请先解决台账中的错误")
 var ErrLarge = errors.New("台账超过容量限制，请导出备份并分开管理")
 
 type Version struct {
+	Activity *Activity `json:"activity,omitempty"`
+	Form     *Division `json:"form,omitempty"`
 	Revision uint64    `json:"revision"`
 	At       time.Time `json:"updated_at"`
 	Author   string    `json:"author,omitempty"`
@@ -50,8 +52,10 @@ func (s State) Working() Plan {
 }
 
 type Store struct {
-	Path string
-	mu   sync.Mutex
+	Path     string
+	activity *Activity
+	catalog  *Store
+	mu       sync.Mutex
 }
 
 func Decode(b []byte, v any) error {
@@ -69,6 +73,27 @@ func (s *Store) read() (State, error) {
 	var db State
 	data, err := os.ReadFile(s.Path)
 	if errors.Is(err, os.ErrNotExist) {
+		// Look up the association under the same file lock as the first
+		// update. A stale empty editor must not replace imported history.
+		if s.catalog != nil {
+			c, e := s.catalog.Activities()
+			if e != nil {
+				return db, e
+			}
+			if c.LegacyID == s.activity.ID {
+				db, e = s.catalog.Read()
+				if e != nil || db.Revision == 0 {
+					return db, ErrInvalid
+				}
+				for i := range db.History {
+					db.History[i].Activity = s.activity
+				}
+				if db.Draft != nil {
+					db.Draft.Activity = s.activity
+				}
+				return db, nil
+			}
+		}
 		return db, nil
 	}
 	if err != nil {
@@ -77,15 +102,18 @@ func (s *Store) read() (State, error) {
 	if err = Decode(data, &db); err != nil {
 		return db, err
 	}
+	belongs := func(v *Version) bool {
+		return s.activity == nil || (v.Activity != nil && v.Activity.ID == s.activity.ID)
+	}
 	var last uint64
 	for _, v := range db.History {
-		if v.Revision <= last || v.Plan.CheckShape() != nil {
+		if !belongs(&v) || v.Revision <= last || v.Plan.CheckShape() != nil {
 			return db, ErrInvalid
 		}
 		last = v.Revision
 	}
 	if v := db.Draft; v != nil {
-		if v.Revision <= last || v.Plan.CheckShape() != nil {
+		if !belongs(v) || v.Revision <= last || v.Plan.CheckShape() != nil {
 			return db, ErrInvalid
 		}
 		last = v.Revision
@@ -100,7 +128,8 @@ func (s *Store) Read() (State, error) {
 	defer s.mu.Unlock()
 	return s.read()
 }
-func (s *Store) write(db State) error {
+func (s *Store) write(db State) error { return writeJSONFile(s.Path, db) }
+func writeJSONFile(path string, db any) error {
 	data, err := json.Marshal(db)
 	if err != nil {
 		return err
@@ -108,7 +137,7 @@ func (s *Store) write(db State) error {
 	if len(data) > 64<<20 {
 		return ErrLarge
 	}
-	dir := filepath.Dir(s.Path)
+	dir := filepath.Dir(path)
 	f, err := os.CreateTemp(dir, ".ipam-*")
 	if err != nil {
 		return err
@@ -123,7 +152,7 @@ func (s *Store) write(db State) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), s.Path)
+	return os.Rename(f.Name(), path)
 }
 
 // CheckLocks compares against the persisted plan, including the address domain.
@@ -157,6 +186,9 @@ func (r *Report) CheckLocks(before, after Plan) bool {
 
 // Passing nil confirms exactly the persisted draft, never client-supplied replacements.
 func (s *Store) Update(base uint64, draft *Plan, author, reason string) (State, Report, error) {
+	return s.UpdateForm(base, draft, nil, author, reason)
+}
+func (s *Store) UpdateForm(base uint64, draft *Plan, form *Division, author, reason string) (State, Report, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var empty State
@@ -202,7 +234,13 @@ func (s *Store) Update(base uint64, draft *Plan, author, reason string) (State, 
 		return db, r, ErrLarge
 	}
 	db.Revision++
-	v := Version{db.Revision, time.Now().UTC(), author, reason, plan}
+	if draft == nil {
+		form = db.Draft.Form
+	}
+	if form != nil && !checkForm(plan, *form, &r) {
+		return empty, r, ErrInvalid
+	}
+	v := Version{Revision: db.Revision, At: time.Now().UTC(), Author: author, Reason: reason, Plan: plan, Activity: s.activity, Form: form}
 	if draft != nil {
 		db.Draft = &v
 	} else {

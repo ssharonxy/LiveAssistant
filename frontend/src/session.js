@@ -1,10 +1,25 @@
 // One same-origin session for the live panels and the independent planner.
 (() => {
   let session;
+  async function startSession() {
+    if (location.protocol === 'file:') throw Error('直接打开 HTML 无法连接 Agent。');
+    let response;
+    try {
+      response = await fetch('/api/v1/session', {signal:AbortSignal.timeout(4000)});
+    } catch {
+      throw Error('无法连接本机 Agent，请检查服务是否已启动。');
+    }
+    if (!response.ok || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      throw Error(`当前地址未提供 Agent 会话接口（HTTP ${response.status}），请检查服务和端口。`);
+    }
+    const data = await response.json().catch(() => null);
+    if (typeof data?.token !== 'string' || !data.token.trim()) {
+      throw Error('Agent 会话响应无效，请检查服务版本后重试。');
+    }
+    return data.token;
+  }
   function getToken() {
-    return session ??= fetch('/api/v1/session', {signal:AbortSignal.timeout(4000)})
-      .then(response => response.json()).then(data => data.token)
-      .catch(error => { session = null; throw error; });
+    return session ??= startSession().catch(error => { session = null; throw error; });
   }
   window.agentEvents = async () => {
     const url = new URL('/api/v1/events', location.href);

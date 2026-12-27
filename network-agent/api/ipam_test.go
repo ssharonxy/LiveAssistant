@@ -20,6 +20,10 @@ func TestPlanningAPI(t *testing.T) {
 	if w.Code != 401 {
 		t.Fatal(w)
 	}
+	a, err := s.IPAM.SaveActivity("", "测试场次", false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		method, path, body string
 		status             int
@@ -44,12 +48,16 @@ func TestPlanningAPI(t *testing.T) {
 		{"GET", "export?format=json&revision=2", "", 200},
 		{"POST", "import-preview", `{"csv":"bad header"}`, 200},
 	} {
-		w := call(s, tc.method, "ipam/"+tc.path, tc.body)
+		sep := "?"
+		if strings.Contains(tc.path, "?") {
+			sep = "&"
+		}
+		w := call(s, tc.method, "ipam/"+tc.path+sep+"activity_id="+a.ID, tc.body)
 		if w.Code != tc.status {
 			t.Fatalf("%s %s got %d %s", tc.method, tc.path, w.Code, w.Body.String())
 		}
 	}
-	if w := call(s, "GET", "ipam/export?format=json", ""); !strings.Contains(w.Body.String(), "10.0.0.0/24") {
+	if w := call(s, "GET", "ipam/export?format=json&activity_id="+a.ID, ""); !strings.Contains(w.Body.String(), "10.0.0.0/24") {
 		t.Fatal(w)
 	}
 	if _, err := os.Stat(s.Store.Path); !os.IsNotExist(err) {
@@ -82,5 +90,42 @@ func TestSameSubnetWarning(t *testing.T) {
 	items := []localAddress{{ID: "en1", CIDR: "10.0.0.0/24"}, {ID: "en0", CIDR: "10.0.0.0/24"}}
 	if len(compareInterfaces(ipam.Empty(), items)) != 1 {
 		t.Fatal("missing multi-NIC warning")
+	}
+}
+
+func TestSelectedAllocationAPI(t *testing.T) {
+	s := newTestServer(t)
+	for _, path := range []string{"plan", "history", "export"} {
+		if w := call(s, "GET", "ipam/"+path, ""); w.Code != 400 {
+			t.Fatal(path, w.Code)
+		}
+	}
+	if w := call(s, "PUT", "ipam/draft", `{"base_revision":0,"plan":`+testIPPlan+`}`); w.Code != 400 {
+		t.Fatal(w)
+	}
+	var a ipam.Activity
+	w := call(s, "POST", "activities", `{"name":"测试" }`)
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &a) != nil || a.ID == "" {
+		t.Fatal(w)
+	}
+	path := "?activity_id=" + a.ID
+	p := strings.Replace(testIPPlan, `"ports":[]`, `"ports":[{"device_id":"A","device_name":"设备","port_id":"1","subnet_id":"mgmt","mode":"static","ip":""}]`, 1)
+	body := `{"action":"allocate_selected","plan":` + p + `,"subnet_id":"mgmt","base_revision":0,"port_keys":["A:1"]}`
+	for _, bad := range []string{strings.Replace(body, `["A:1"]`, "[]", 1), strings.Replace(body, `"base_revision":0,`, "", 1), strings.Replace(body, `"plan":`+p+",", "", 1)} {
+		if w := call(s, "POST", "ipam/preview"+path, bad); w.Code != 400 {
+			t.Fatal(w)
+		}
+	}
+	if w := call(s, "POST", "ipam/preview"+path, body); w.Code != 200 || !strings.Contains(w.Body.String(), `"ip":"10.0.0.2"`) {
+		t.Fatal(w)
+	}
+	if w := call(s, "PUT", "ipam/draft"+path, `{"base_revision":0,"plan":`+p+`}`); w.Code != 200 {
+		t.Fatal(w)
+	}
+	if w := call(s, "POST", "ipam/preview"+path, body); w.Code != 409 {
+		t.Fatal(w)
+	}
+	if w := call(s, "POST", "ipam/confirm"+path, `{"base_revision":1,"author":"a","reason":"pending"}`); w.Code != 422 {
+		t.Fatal(w)
 	}
 }

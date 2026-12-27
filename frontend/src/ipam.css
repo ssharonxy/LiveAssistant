@@ -79,3 +79,47 @@
  #ipam .ip-control{flex:1 1 100%}
  #ipam dialog .ip-foot{bottom:-12px}
 }
+
+/* Guided planning */
+#ipam .ip-heading{padding-bottom:13px;border-bottom:1px solid var(--line)}
+#ipam .ip-flat{background:transparent;color:#92c7ff;border-color:transparent}
+#ipam .ip-flat:hover{background:#193252}
+#ipam .ip-dot{display:inline-block;background:#65a5ff;border-radius:50%;width:10px;height:10px;flex:none;margin-right:7px}
+#ipam .ip-purpose,#ipam .ip-extra{display:grid;align-items:center;gap:14px;padding:6px 0}
+#ipam .ip-purpose{grid-template-columns:minmax(150px,1fr) minmax(140px,.7fr) 108px}
+#ipam .ip-purpose:first-child{font-size:13px;color:var(--text)}
+#ipam .ip-purpose input[name=name]{flex:1}
+#ipam .ip-step{display:grid;grid-template-columns:36px minmax(60px,1fr) 36px;max-width:188px}
+#ipam .ip-step input{text-align:center;font-weight:700;appearance:textfield;border-radius:0;font-size:15px}
+#ipam .ip-step input::-webkit-inner-spin-button{appearance:none}
+#ipam .ip-step button:first-child{border-radius:8px 0 0 8px}
+#ipam .ip-step button:last-child{border-radius:0 8px 8px 0}
+#ipam .ip-extra{grid-template-columns:1.4fr repeat(3,1fr) auto}
+#ipam #ip-needs{border-block:1px solid var(--line);padding-bottom:10px}
+#ipam #ip-guided{padding:22px 26px;grid-template-columns:minmax(0,1fr)}
+#ipam #ip-parent{flex:1;min-width:min(218px,100%);max-width:430px}
+#ipam #ip-generate{padding:11px 32px;font-size:15px;font-weight:600}
+#ipam summary{cursor:pointer;margin:4px 0;color:#94caff;font-size:14px}
+#ipam .ip-result summary{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#ipam .ip-result summary span:first-child{font-size:16px;color:var(--text)}
+#ipam .ip-result summary b{color:#ebf3ff}
+#ipam .ip-result details[open] summary span:last-child{font-size:0}
+#ipam .ip-result details[open] summary span:last-child:after{content:'收起详情';font-size:14px}
+#ipam .ip-track{display:flex;overflow:hidden;height:9px;background:#2a425c;border-radius:6px;margin:13px 0}
+#ipam #ip-located{color:#9cebdc;background:#123536;padding:8px}
+#ipam #ip-success{color:#9ee0cf;scroll-margin-top:15px}
+#ipam #ip-actions{margin-block:17px}
+#ipam #ip-choices label{padding:12px 4px;cursor:pointer}
+#ipam .ip-check input{flex:none}
+@media(max-width:650px){
+  #ipam #ip-guided{padding:13px}
+  #ipam .ip-purpose{grid-template-columns:minmax(0,1fr) auto;gap:6px;border-bottom:1px solid var(--line);padding:10px 0}
+  #ipam .ip-purpose:first-child b:nth-child(2){display:none}
+  #ipam .ip-purpose:first-child b:first-child:after{content:' / 固定网口数量'}
+  #ipam .ip-purpose .ip-line{grid-column:1/-1}
+  #ipam .ip-extra{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #ipam .ip-extra span{grid-column:1/-1}
+  #ipam .ip-form{grid-template-columns:minmax(0,1fr)}
+  #ipam #ip-generate{width:100%}
+  #ipam .ip-step{grid-template-columns:34px minmax(40px,1fr) 34px}
+}

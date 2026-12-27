@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
@@ -12,14 +13,17 @@ import (
 )
 
 type planRequest struct {
-	Base     *uint64       `json:"base_revision"`
-	Plan     *ipam.Plan    `json:"plan"`
-	Action   string        `json:"action"`
-	Subnet   string        `json:"subnet_id"`
-	Division ipam.Division `json:"division"`
-	Author   string        `json:"author"`
-	Reason   string        `json:"reason"`
-	CSV      *string       `json:"csv"`
+	Keys     []string       `json:"port_keys"`
+	Form     *ipam.Division `json:"form"`
+	Added    []ipam.Port    `json:"added_ports"`
+	Base     *uint64        `json:"base_revision"`
+	Plan     *ipam.Plan     `json:"plan"`
+	Action   string         `json:"action"`
+	Subnet   string         `json:"subnet_id"`
+	Division ipam.Division  `json:"division"`
+	Author   string         `json:"author"`
+	Reason   string         `json:"reason"`
+	CSV      *string        `json:"csv"`
 }
 
 func planningError(w http.ResponseWriter, code int, msg string) {
@@ -38,9 +42,28 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var db ipam.State
-	if path != "confirm" && path != "draft" {
-		var err error
-		db, err = s.IPAM.Read()
+	var store *ipam.Store
+	var err error
+	id := r.URL.Query().Get("activity_id")
+	switch {
+	case id != "":
+		store, err = s.IPAM.ForActivity(id)
+		if errors.Is(err, os.ErrNotExist) {
+			planningError(w, 404, "活动已失效，请重新选择")
+			return
+		}
+		if err != nil {
+			planningError(w, 503, "无法读取活动名单")
+			return
+		}
+	case path == "plan" && r.URL.Query().Get("legacy") == "1":
+		store = s.IPAM
+	case path != "preview" && path != "tools":
+		planningError(w, 400, "请先选择活动场次")
+		return
+	}
+	if store != nil && path != "confirm" && path != "draft" {
+		db, err = store.Read()
 		if err != nil {
 			planningError(w, 503, "无法读取台账，请检查文件与权限。未覆盖原文件。")
 			return
@@ -60,12 +83,16 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		planningError(w, 400, "规划字段或 JSON 格式无效")
 		return
 	}
+	if in.Keys != nil && (path != "preview" || in.Action != "allocate_selected") {
+		planningError(w, 400, "指定网口须使用 allocate_selected")
+		return
+	}
 	if path == "confirm" || path == "draft" {
 		if in.Base == nil || (path == "draft") != (in.Plan != nil) {
 			planningError(w, 400, "请提供正确的草案和版本号")
 			return
 		}
-		state, report, e := s.IPAM.Update(*in.Base, in.Plan, in.Author, in.Reason)
+		state, report, e := store.UpdateForm(*in.Base, in.Plan, in.Form, in.Author, in.Reason)
 		switch {
 		case errors.Is(e, ipam.ErrConflict), errors.Is(e, ipam.ErrNoDraft):
 			planningError(w, 409, e.Error())
@@ -78,6 +105,10 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		default:
 			planResponse(w, state, report)
 		}
+		return
+	}
+	if store == nil && (in.Base != nil || in.Plan == nil && in.Action != "get_network_interfaces") {
+		planningError(w, 400, "未选活动时仅可使用独立示例或查看网卡")
 		return
 	}
 	if in.Base != nil && *in.Base != db.Revision {
@@ -115,6 +146,18 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		switch in.Action {
 		case "", "validate":
 			report = ipam.Validate(plan)
+		case "guided":
+			if in.Plan == nil || store != nil && in.Base == nil {
+				planningError(w, 400, "请提供完整规划和基础修订号")
+				return
+			}
+			plan, report = ipam.Guided(plan, in.Division, in.Added)
+		case "allocate_selected":
+			if in.Plan == nil || in.Base == nil || in.Subnet == "" || len(in.Keys) == 0 {
+				planningError(w, 400, "请提供完整规划、基础修订号、子网和勾选的网口")
+				return
+			}
+			plan, report = ipam.AllocateSelected(plan, in.Subnet, in.Keys)
 		case "allocate":
 			plan, report = ipam.Allocate(plan, in.Subnet)
 		case "split":
@@ -125,7 +168,9 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.Base != nil {
-		report.CheckLocks(db.Working(), plan)
+		if !report.CheckLocks(db.Working(), plan) && (in.Action == "guided" || in.Action == "allocate_selected") {
+			plan = *in.Plan
+		}
 	}
 	writeJSON(w, 200, map[string]any{"plan": plan, "report": report, "revision": db.Revision, "applicable": report.OnlyPending()})
 }

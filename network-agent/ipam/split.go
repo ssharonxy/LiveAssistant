@@ -98,18 +98,24 @@ func Split(plan Plan, d Division) (Plan, Report) {
 		used = append(used, target)
 		s := Subnet{Site: d.Site, Scope: d.Scope, Name: req.Name, ID: req.ID, Parent: d.Parent,
 			CIDR: fmt.Sprintf("%s/%d", address(target.lo), 32-bits.TrailingZeros64(size))}
-		pos := target.lo + 1
-		if req.Gateway {
-			s.Gateway = address(pos)
-			pos++
-		}
-		if req.Reserved > 0 {
-			s.Ranges = append(s.Ranges, Range{"reserved", address(pos), address(pos + uint64(req.Reserved) - 1)})
-		}
-		if req.Dynamic > 0 {
-			s.Ranges = append(s.Ranges, Range{"dhcp", address(target.hi - 1 - uint64(req.Dynamic)), address(target.hi - 2)})
-		}
+		setPools(&s, target, req.Need)
 		out.Subnets = append(out.Subnets, s)
 	}
 	return out, Validate(out)
+}
+
+func setPools(s *Subnet, network span, need Need) {
+	s.Gateway = ""
+	s.Ranges = nil
+	pos := network.lo + 1
+	if need.Gateway {
+		s.Gateway = address(pos)
+		pos++
+	}
+	if need.Reserved > 0 {
+		s.Ranges = append(s.Ranges, Range{"reserved", address(pos), address(pos + uint64(need.Reserved) - 1)})
+	}
+	if need.Dynamic > 0 {
+		s.Ranges = append(s.Ranges, Range{"dhcp", address(network.hi - 1 - uint64(need.Dynamic)), address(network.hi - 2)})
+	}
 }

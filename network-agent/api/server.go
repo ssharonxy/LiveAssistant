@@ -101,6 +101,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("/api/v1/"+p, s.status)
 	}
 	mux.HandleFunc("/api/v1/session", s.session)
+	mux.HandleFunc("/api/v1/activities", s.activities)
 	mux.HandleFunc("/api/v1/ipam/", s.planning)
 	mux.HandleFunc("/api/v1/network/interfaces", s.interfaces)
 	mux.HandleFunc("/api/v1/network/snapshot", s.snapshot)

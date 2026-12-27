@@ -87,7 +87,9 @@ func run() error {
 		return server.Collector.Run(ctx)
 	}
 	check := func(path string) error { return checkOutput(staticPath, collector.Config{Root: path}) }
-	if settings := filepath.Clean(*settingsPath); settings == server.IPAM.Path || settings == server.IPAM.Path+".lock" || check(server.IPAM.Path) != nil || check(*settingsPath) != nil {
+	activities := filepath.Join(filepath.Dir(*settingsPath), "activities.json")
+	if settings := filepath.Clean(*settingsPath); settings == activities || settings == activities+".lock" || check(activities) != nil ||
+		settings == server.IPAM.Path || settings == server.IPAM.Path+".lock" || check(server.IPAM.Path) != nil || check(*settingsPath) != nil {
 		return errors.New("use a separate private directory for settings and IP planning")
 	}
 	for _, path := range []string{*archive, *reviews} {

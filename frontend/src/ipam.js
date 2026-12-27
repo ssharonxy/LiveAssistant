@@ -34,17 +34,29 @@
         <div class="ip-spread"><small id="ip-help"></small><button class="primary" type="submit" id="ip-submit"></button></div></div>
     </form></dialog>`;
 
-  async function request(path, body, method='POST', file=false) {
+  async function request(path, body, method='POST', format='',activityID=activity?.id) {
+    const route=path;
+    if(path.startsWith('ipam/')&&activityID)path+=(path.includes('?')?'&':'?')+'activity_id='+encodeURIComponent(activityID);
     const res=await window.agentRequest(path,{method:body?method:'GET',signal:AbortSignal.timeout(10000),
       headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
-    if(res.ok && file)return res.blob();
-    const data=await res.json().catch(()=>({}));
+    const type=res.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    const expected=format==='csv'?'text/csv':'application/json';
+    if((res.ok && type!==expected) || type==='text/html' || (res.status===404 && type!=='application/json')){
+      throw Error(`当前地址未提供所需的子网规划接口（HTTP ${res.status}），请检查 Agent 版本和端口。`);
+    }
+    if(res.ok && format)return res.blob();
+    const data=type==='application/json'?await res.json().catch(()=>null):null;
     if(!res.ok){
-      const problem=data.report?.issues?.find(i=>!i.warning&&i.code!=='PENDING');
-      const error=Error(problem?issueText(problem):data.error||
+      if(body?.action==='allocate_selected'&&res.status===400)throw Error('指定网口分配请求无效，请检查所选网口并更新本机 Agent。');
+      const problem=data?.report?.issues?.find(i=>!i.warning&&i.code!=='PENDING');
+      const error=Error(problem?issueText(problem):data?.error||
         (res.status===401?'会话已更新，请重试':'请求失败 HTTP '+res.status));
       error.status=res.status;
       throw error;
+    }
+    if(!data || typeof data!=='object' || Array.isArray(data) ||
+       (route==='ipam/plan' && (!Number.isInteger(data.revision) || !Array.isArray(data.report?.issues)))){
+      throw Error('子网规划接口返回的数据无效，请检查 Agent 服务后重试。');
     }
     return data;
   }
@@ -52,9 +64,22 @@
     $('message').className='ip-note ip-message '+type;
     $('message').textContent=text;
   }
+  // The editor is inert during a request. Move focus after it becomes interactive.
+  let afterRequest;
+  function focus(field,error=''){
+    afterRequest=()=>{
+      if(!field?.isConnected||$('dialog').open)return;
+      field.focus();
+      if(field.id==='ip-success')field.scrollIntoView({block:'start'});
+      if(error&&field.setCustomValidity){
+        field.setCustomValidity(error);field.reportValidity();field.setCustomValidity('');
+      }
+    };
+  }
   async function execute(fn) {
     if(busy)return;
     busy=true;
+    $('work').inert=true;
     $('error').textContent='';
     $('submit').disabled=true;
     try { await fn(); }
@@ -63,13 +88,16 @@
         try {
           const latest=await request('ipam/plan');
           modal('台账已被其他页面更新',`<p class="hint">下方显示本页与本机最新 v${latest.revision} 的差异。关闭可保留本页内容，载入新版将放弃本页未保存的编辑。</p>`+
-            diff(latest.draft?.plan||latest.current?.plan||empty(),plan),'放弃本页编辑并载入新版',()=>{receive(latest);message();});
+            formDiff((latest.draft||latest.current)?.form,g.changed?g.form:snapshot)+diff(latest.draft?.plan||latest.current?.plan||empty(),g.candidate?.plan||plan),'放弃本页编辑并载入新版',()=>{receive(latest);message();});
           return;
         }catch{message('暂时无法读取最新台账，当前编辑仍保留。','warn');}
       }
       if($('dialog').open)$('error').textContent=e.message;
       else {message(e.message,'error');$('message').scrollIntoView({block:'nearest'});}
-    } finally {busy=false;$('submit').disabled=false;}
+    } finally {
+      busy=false;$('work').inert=false;$('submit').disabled=false;
+      afterRequest?.();afterRequest=null;
+    }
   }
   function click(id,fn){if($(id))$(id).onclick=()=>execute(fn);}
   function modal(title,content,submit,fn,help=''){
@@ -90,30 +118,77 @@
   }
   $('cancel').onclick=()=>{if(!busy)$('dialog').close()};
   $('dialog').oncancel=e=>{if(busy)e.preventDefault()};
-  window.addEventListener('beforeunload',e=>{if(dirty&&!sample){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue='';}});
 
+  const catalog=window.Activities;
+  let activity=null,g,snapshot,expert=false,legacy=false;
+  const context=()=>({activity,plan,report,snapshot,g,focus:key});
+  const working=()=>db.draft||db.current;
+  const typed=()=>$('address')&&!$('address').disabled&&$('address').value!==current()?.ip;
+  const unsaved=()=>!sample&&(dirty||typed());
+  function changed(){
+    dirty=true;
+    $('version').textContent='本页有未保存更改';
+    if($('publish'))$('publish').disabled=true;
+    if($('save'))$('save').disabled=!activity;
+    if($('topolink'))$('topolink').hidden=true;
+  }
   function receive(data) {
-    db=data;plan=structuredClone(db.draft?.plan||db.current?.plan||empty());
+    db=data;plan=structuredClone(working()?.plan||empty());
     report=data.report;dirty=false;offset=0;historyRev=0;sample=false;
+    snapshot=working()?.form||null;
+    g=window.IPGuide.initial(plan,snapshot);
     render();
+    if($('located'))focus($('located'));
+  }
+  async function openActivity(next,initial=false){
+    const data=next?await request('ipam/plan',null,'GET','',next.id):
+      {revision:0,report:{issues:[],statistics:[],valid:true}};
+    if(!initial){netID=null;key=null;}
+    activity=next;
+    if(next){
+      catalog.remember(next.id);
+      const url=new URL(location.href);
+      url.searchParams.set('activity_id',next.id);
+      if(!initial){url.searchParams.delete('port');url.searchParams.delete('subnet');}
+      window.history.replaceState(null,'',url);
+    }
+    receive(data);loaded=true;message();
   }
   async function load(){
-    if(dirty&&!sample&&!confirm('重新载入将放弃当前页面未保存的编辑，继续吗？'))return;
+    if(unsaved()&&!confirm('重新载入将放弃当前页面未保存的编辑，继续吗？'))return;
     message('正在读取本机规划…');
-    const data=await request('ipam/plan');
-    receive(data);loaded=true;message();
+    try {
+      const list=await catalog.api();
+      legacy=list.has_legacy;
+      const id=activity?.id||params.get('activity_id')||catalog.selected();
+      const next=list.items.find(a=>a.id===id);
+      if(loaded&&id&&!next)throw Error('活动已失效，请重新选择。当前输入仍保留。');
+      await openActivity(next||null,!loaded);
+      if(id&&!next)message('上次选择的活动不可用，请重新勾选活动。','warn');
+    } catch(error) {
+      if(!loaded){
+        const page=topology?'topology.html':'devices.html';
+        $('work').innerHTML=btn('retry','重新连接');
+        if(!error.status){
+          $('work').insertAdjacentHTML('beforeend',`<div class="ip-tools">
+            <a class="ip-link" href="http://127.0.0.1:17890/${page}#ipam">打开本机 Agent（默认端口 17890）</a>
+            <span class="hint">在项目根目录运行 <code>go run ./network-agent</code> 启动服务。如已指定端口，请使用对应地址。</span></div>`);
+        }
+        click('retry',load);
+      }
+      throw error;
+    }
   }
   function switchTab(){
     const active=location.hash==='#ipam';
     root.hidden=!active;live.hidden=active;
     live.nextElementSibling.hidden=active;
     for(const a of document.querySelectorAll('#ip-tabs a'))a.setAttribute('aria-current',String(a.hash===(active?'#ipam':'#live')));
-    if(active&&!loaded){
-      $('work').innerHTML=btn('retry','重新连接');
-      click('retry',load);execute(load);
-    }
+    if(!active)endComparison();
+    if(active&&!loaded)execute(load);
   }
-  const base = () => sample ? {} : {base_revision:db.revision};
+  const base = () => sample||!activity ? {} : {base_revision:db.revision};
   const preview = (p,action='validate',extra={}) => request('ipam/preview',{...base(),plan:p,action,...extra});
   const issueText = i => [i.row?'第 '+i.row+' 行 '+i.field:'',i.ref,i.message,
     i.related_row?'关联第 '+i.related_row+' 行':'',i.candidate?'可尝试 '+i.candidate:''].filter(Boolean).join('　');
@@ -122,7 +197,26 @@
       `<div class="ip-note ${i.warning||i.code==='PENDING'?'warn':'error'}">${escape(issueText(i))}</div>`).join('')}</div>` : '';
   }
   function stage(result,notice='已修改本页草案，保存后可在其他页面查看。'){
-    plan=result.plan;report=result.report;dirty=true;historyRev=0;offset=0;
+    const prior=snapshot;
+    const editing=g.changed||g.candidate&&!g.candidate.demo;
+    if(editing&&g.candidate&&!confirm('修改草案将使新手版预览失效，保留表单并继续吗？'))return false;
+    plan=result.plan;report=result.report;dirty=true;
+    snapshot=window.IPGuide.sync(result.form===undefined?snapshot:result.form,plan);
+    if(editing){
+      // Keep unfinished input, but never reuse a preview of an older plan.
+      g.candidate=null;g.changed=true;
+      const eligible=new Set([...plan.ports,...g.added].filter(p=>p.mode==='static'&&!p.locked&&!p.ip).map(ref));
+      g.selected=new Set([...g.selected].filter(k=>eligible.has(k)));
+      for(const old of prior?.needs||[]){
+        const n=g.form.needs.find(n=>n.id===old.id);
+        const updated=snapshot?.needs.find(x=>x.id===old.id);
+        if(!n)continue;
+        if(!updated){g.form.needs=g.form.needs.filter(x=>x!==n);continue;}
+        for(const field of Object.keys(old))if(n[field]===old[field])n[field]=updated[field];
+      }
+      if(!g.form.needs.length)g.form=window.IPGuide.initial(plan,snapshot).form;
+    }else g=window.IPGuide.initial(plan,snapshot);
+    historyRev=0;offset=0;
     render();message(sample?'当前为示例，仅在本页预览。重新载入可退出示例。':notice,sample?'warn':'ok');
   }
   async function apply(p,id,selected){
@@ -148,9 +242,96 @@
     if(selected!==undefined)key=selected;
     stage(data);
   }
-  async function save(){
-    const data=await request('ipam/draft',{base_revision:db.revision,plan},'PUT');
-    receive(data);message('草案已保存到本机。确认版本后可导出正式清单。','ok');
+  async function selectActivity(next){
+    if(activity?.id===next.id){
+      activity=next;
+      $('choose').textContent=catalog.label(next)+'　⌄';
+      return;
+    }
+    if(!unsaved()){await openActivity(next);return;}
+    if(!activity&&!typed()){
+      const data=await request('ipam/plan',null,'GET','',next.id);
+      if(!data.revision){
+        activity=next;db=data;catalog.remember(next.id);
+        const url=new URL(location.href);url.searchParams.set('activity_id',next.id);
+        window.history.replaceState(null,'',url);
+        g.approved=false;g.candidate=null;
+        render();message('已保留本页输入，请核对本场范围后再保存。','ok');
+        return;
+      }
+    }
+    modal('切换到 '+next.name,`<p>${escape(activity?.name||'本页')} 还有未保存的更改。关闭可取消切换。</p>`+
+      btn('discard','放弃更改并切换','danger'),activity?'保存后切换':'',async()=>{
+        await save(next);return false;
+      });
+    click('discard',async()=>{await openActivity(next);$('dialog').close()});
+    return false;
+  }
+  async function choose(){
+    const {items}=await catalog.api();
+    modal('勾选已存活动',input('filter','搜索活动','','placeholder="输入名称或场次编号"')+
+      `<div class="ip-table" id="ip-choices">${items.map(a=>`<label class="ip-check ip-node"><input type="checkbox" name="choice" value="${a.id}" ${a.id===activity?.id?'checked':''}>${escape(catalog.label(a))}</label>`).join('')||'暂无已存活动，请先新建。'}</div>`+
+      (topology?'':btn('create-inside','＋ 新建活动')),items.length?'使用选中活动':'',async v=>{
+        const a=items.find(a=>a.id===v.choice);
+        if(!a)throw Error('请勾选一场活动。');
+        return selectActivity(a);
+      });
+    const boxes=[...$('choices').querySelectorAll('input')];
+    for(const box of boxes)box.onchange=()=>{for(const other of boxes)if(other!==box)other.checked=false};
+    const field=$('form').elements.filter;
+    field.oninput=()=>{for(const box of boxes){
+      box.parentElement.hidden=!box.parentElement.textContent.toLowerCase().includes(field.value.trim().toLowerCase());
+      if(box.parentElement.hidden)box.checked=false;
+    }};
+    click('create-inside',createActivity);
+  }
+  function createActivity(){
+    modal('新建活动',input('name','活动名称与场次','','required maxlength="60" placeholder="年度发布会（上午场）"'),
+      '创建并选用',async v=>selectActivity(await catalog.api({name:v.name.trim()})),'活动将同步到系统总览。');
+  }
+  async function linkLegacy(){
+    const data=await request('ipam/plan?legacy=1',null,'GET','',null);
+    const p=data.draft?.plan||data.current?.plan;
+    if(!p)throw Error('未找到历史规划');
+    modal('未关联历史规划 · v'+data.revision,diff(p,empty())+problems(data.report),
+      activity&&!db.revision&&!dirty?'关联到 '+activity.name:'',async()=>{
+        await catalog.api({id:activity.id,associate_legacy:true});
+        legacy=false;await openActivity(activity);
+      },'仅可关联到空白活动一次。保留原始文件和历史版本。');
+  }
+  function adopt(data,toExpert){
+    snapshot=data.form;
+    expert=toExpert;
+    const first=data.assigned?.[0];
+    netID=first?.subnet_id||snapshot?.needs[0]?.id||netID;
+    key=first?ref(first):key;
+    g=window.IPGuide.initial(data.plan,snapshot);
+    stage(data);
+    $('work').scrollIntoView({block:'start'});
+  }
+  function formDiff(next,old){
+    if(JSON.stringify(next||null)===JSON.stringify(old||null))return '';
+    const list=d=>d?d.needs.map(n=>n.name+' · 固定 '+n.static+' / 动态 '+n.dynamic+' / 预留 '+n.reserved+' / 扩容 '+n.growth+' / 网关'+(n.gateway?'开':'关')).join('，'):'无';
+    return `<div class="ip-note">原需求　${escape(list(old))}<br>新需求　${escape(list(next))}</div>`;
+  }
+  function review(data,next=null){
+    if(!activity||sample||data.demo||topology||historyRev)throw Error('请先选择可编辑的活动');
+    const target=activity,revision=db.revision;
+    if(!data.report.valid&&data.report.issues.some(i=>!i.warning&&i.code!=='PENDING'))throw Error('请先处理规划冲突。');
+    modal('保存草案 · '+catalog.label(target),formDiff(data.form,working()?.form)+diff(data.plan,working()?.plan||empty())+problems(data.report),
+      next?'确认保存并切换':'确认保存',async()=>{
+        const saved=await request('ipam/draft',{base_revision:revision,plan:data.plan,form:data.form},'PUT','',target.id);
+        receive(saved);message('草案已保存到 '+target.name+'。确认版本后可导出正式清单。','ok');
+        if(next)await openActivity(next);
+      });
+  }
+  async function save(next=null){
+    if(expert&&(g.changed||g.candidate))throw Error('新手版还有未采用的输入，请切回新手版核对后保存。');
+    if(typed())throw Error('请将手填 IP 加入本页草案或还原后再保存。');
+    let data=g.candidate;
+    if(g.demo)throw Error('请退出示例后再保存。');
+    if(!data)data=g.changed?await guide.calculate(context()):{plan,report,form:snapshot};
+    review(data,next);
   }
   function diff(next,previous){
     const changes=[];
@@ -160,7 +341,7 @@
       for(const item of next[kind]){
         const before=old.get(id(item));
         old.delete(id(item));
-        if(!before){added++;changes.push('新增'+title+'　'+id(item)+'　'+(item.cidr||item.ip||modes[item.mode]));continue;}
+        if(!before){added++;changes.push('新增'+title+'　'+(item.name||label(item))+'　'+(item.cidr||item.ip||modes[item.mode]));continue;}
         const changed=[...new Set([...Object.keys(before),...Object.keys(item)])]
           .filter(k=>JSON.stringify(before[k])!==JSON.stringify(item[k]))
           .map(k=>k+' '+(JSON.stringify(before[k])??'—')+' → '+(JSON.stringify(item[k])??'—'));
@@ -173,7 +354,9 @@
     return `<div class="ip-table"><h3>变更预览（${changes.length} 项）</h3><small>台账合计　新增 ${added}　更新 ${updated}　移除 ${removed}　未变 ${unchanged}</small>${changes.slice(0,200).map(t=>`<div class="ip-node">${escape(t)}</div>`).join('')}${changes.length>200?'仅列出前 200 项':''}</div>`;
   }
   function confirmPlan(){
-    modal('确认本地版本',diff(plan,db.current?.plan||empty())+input('author','操作员','','required maxlength="60"')+
+    if(g.demo&&!expert)throw Error('请退出示例后再确认。');
+    if(typed())throw Error('本页手填 IP 尚未加入草案，请先核对。');
+    modal('确认版本 · '+catalog.label(activity),formDiff(snapshot,db.current?.form)+diff(plan,db.current?.plan||empty())+input('author','操作员','','required maxlength="60"')+
       input('reason','变更说明','','required maxlength="60"'),'确认并留档',async values=>{
         const state=await request('ipam/confirm',{base_revision:db.revision,...values});
         receive(state);message('已确认版本 v'+state.revision+'。未下发设备配置。','ok');
@@ -187,19 +370,19 @@
        `<div class="ip-line">${cursor?btn('prev','上一页'):''}${cursor+data.items.length<data.total?btn('next','下一页'):''}</div>`);
     click('prev',()=>history(cursor-25));click('next',()=>history(cursor+25));
     for(const v of data.items)click('v'+v.revision,async()=>{
-      if(dirty&&!confirm('查看历史将替换本页未保存的编辑，继续吗？'))return;
+      if(unsaved()&&!confirm('查看历史将替换本页未保存的编辑，继续吗？'))return;
       const item=await request('ipam/history?revision='+v.revision);
       const result=await request('ipam/preview',{plan:item.plan});
-      plan=item.plan;report=result.report;historyRev=v.revision;dirty=false;sample=false;offset=0;
+      plan=item.plan;snapshot=item.form||null;g=window.IPGuide.initial(plan,snapshot);report=result.report;historyRev=v.revision;dirty=false;sample=false;offset=0;
       $('dialog').close();render();message('正在查看历史版本 v'+historyRev);
     });
   }
   async function download(format){
     const rev=historyRev||db.current?.revision;
     if(!rev)return;
-    const blob=await request('ipam/export?revision='+rev+'&format='+format,null,'GET',true);
+    const blob=await request('ipam/export?revision='+rev+'&format='+format,null,'GET',format);
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);a.download='ipam-v'+rev+'.'+format;a.click();
+    a.href=URL.createObjectURL(blob);a.download=activity.name.replace(/[\\/:*?"<>|]/g,'-')+'-'+activity.id.slice(0,8)+'-v'+rev+'.'+format;a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }
   function render(){
@@ -209,24 +392,44 @@
     const version=historyRev?'历史 v'+historyRev:sample?'离线示例 · 未保存':dirty?'本页有未保存更改':db.draft?'草案 v'+db.revision:db.current?'已确认 v'+db.revision:'未建台账';
     const published=historyRev||db.current?.revision;
     const link=topology?'devices.html':'topology.html';
-    const overview=`<div class="ip-spread"><div class="ip-line"><h2>${topology?'子网与设备':'设备子网规划'}</h2><span class="ip-tag">${version}</span></div>
-      <div class="ip-line">${btn('reload','重新载入')}${btn('history','版本历史')}
-      ${editable?btn('save','保存草案')+btn('publish','确认版本','primary'):historyRev&&!topology?btn('restore','恢复到本页草案'):''}</div></div>
-      <div class="ip-tools">
-      ${editable?btn('new','新建子网','primary')+btn('split','自动划分')+btn('import','导入清单'):''}
+    const guided=editable&&!expert&&!sample;
+    const pendingInput=expert&&(g.changed||g.candidate);
+    const overview=`<div class="ip-spread ip-heading"><div class="ip-line"><h2>${topology?'子网与设备':'设备子网规划'}</h2>
+      ${editable?'<span class="ip-tag">'+(guided?'新手版':'专家版')+'</span>':''}<small id="ip-version">${version}</small></div>
+      ${editable&&!sample?btn('mode',guided?'切换专家版':'切换新手版'):''}</div>
+      <div class="ip-spread ip-tools"><div class="ip-line"><b>活动名称</b>
+      ${btn('choose',activity?escape(catalog.label(activity))+'　⌄':'勾选已存活动')}
+      ${activity?btn('change','切换活动','ip-flat'):!topology?btn('create','＋ 新建活动','ip-flat'):''}</div>
+      ${legacy&&!topology?btn('legacy','未关联历史规划'):''}</div>
+      ${pendingInput?'<p class="ip-note warn">新手版还有未采用的输入。修改草案后，请切回新手版重新核对方案。</p>':''}
+      <div id="ip-area"></div>
+      <div id="ip-actions"><div class="ip-tools">
+      ${editable&&!guided?btn('new','新建子网','primary')+btn('split','自动划分')+btn('import','导入清单'):''}
+      ${editable?btn('save','保存草案')+btn('publish','确认版本','primary'):historyRev&&!topology?btn('restore','恢复到本页草案'):''}
+      ${btn('reload',historyRev?'返回当前版本':sample?'退出示例':'重新载入')}${activity?btn('history','版本历史'):''}
       ${published?btn('csv','导出 v'+published+' CSV')+btn('json','导出 v'+published+' JSON'):''}
-      ${dirty?btn('group-preview','预览子网分组'):`<a class="ip-link" href="${link}#ipam">${topology?'前往设备管理':'按子网查看'} ↗</a>`}</div>
-      <div class="ip-tools hint">${plan.subnets.length} 个子网　${new Set(plan.ports.map(p=>p.device_id)).size} 台设备　${plan.ports.length} 个接口　${topology?'仅展示规划归属，不推断物理连接。':'仅更新本机台账。地址使用前需核实现场配置。'}</div>`;
-    $('work').innerHTML=overview+problems(report)+'<div id="ip-area"></div>';
+      ${dirty?guided?'':btn('group-preview','预览子网分组'):activity?`<a id="ip-topolink" class="ip-link" href="${link}?activity_id=${activity.id}#ipam">${topology?'前往设备管理':'按子网查看'} ↗</a>`:''}</div>
+      <p class="hint">仅更新本机台账。请核实现场占用、网络隔离与 DHCP 租约，不会向设备下发配置。</p></div>`;
+    $('work').innerHTML=overview;
+    if(!guided){
+      $('area').before($('actions'));
+      $('area').insertAdjacentHTML('beforebegin',problems(report));
+    }
+    click('choose',choose);click('change',choose);click('create',createActivity);click('legacy',linkLegacy);
+    click('mode',()=>{
+      if(typed()&&!confirm('手填 IP 还未加入草案，放弃这次手填内容并切换吗？'))return;
+      g.demo=null;expert=!expert;message();render();
+    });
     click('group-preview',()=>modal('本页子网分组预览','<div class="ip-groups">'+groupCards(true)+'</div>'));
     click('reload',load);click('history',()=>history());click('save',save);click('publish',confirmPlan);
     click('restore',()=>stage({plan,report},'历史版本已载入本页草案，请核对后保存。'));
     click('csv',()=>download('csv'));click('json',()=>download('json'));
     if(editable){
-      $('save').disabled=!dirty||sample;
-      $('publish').disabled=dirty||!db.draft||!report.valid;
+      $('save').disabled=!activity||!dirty||sample;
+      $('publish').disabled=dirty||sample||!db.draft||!report.valid;
       click('new',()=>subnetDialog());click('split',splitDialog);click('import',importDialog);
     }
+    if(guided){guide.mount(context());return;}
     if(!plan.subnets.length&&!plan.ports.length){
       $('area').innerHTML=`<div class="ip-panel"><div class="ip-empty"><h2>${editable?'从一张地址表开始':'尚未登记子网'}</h2>
         <p class="hint">${editable?'已有网段可直接登记，也可按接口数量、动态池和预留量切分一个父地址块。无需启动采集任务。':'请在设备管理的子网规划中创建并保存草案。'}</p>
@@ -249,7 +452,7 @@
       return `<article class="ip-panel ip-group"><div class="ip-spread"><h2>${escape(s.name)}</h2><span class="ip-tag">${ports.length} 个接口</span></div>
         <div class="ip-tools">${escape(s.cidr)} ${s.vlan?'VLAN '+s.vlan:''}</div><p class="hint">${escape(s.site_id)}　${escape(s.scope_id)}
         ${c?'　未分配 '+c.free:''}</p><div class="ip-ports">${ports.map(p=>{
-          const url='devices.html?'+new URLSearchParams({subnet:s.id,port:ref(p)})+'#ipam';
+          const url='devices.html?'+new URLSearchParams({activity_id:activity?.id,subnet:s.id,port:ref(p)})+'#ipam';
           const name=escape(label(p));
           return `<div class="ip-node ip-spread">${readOnly?name:`<a href="${escape(url)}">${name}</a>`}<span>${escape(p.ip||modes[p.mode])}</span></div>`;
         }).join('')||'<small>尚无接口</small>'}</div></article>`;
@@ -257,8 +460,7 @@
   }
   const kinds={fixed:'已规划',free:'未分配',gateway:'网关',reserved:'预留',dhcp:'动态池',observed:'已观测',edge:'网络 / 广播'};
   // Only converts validated IPv4 values to offsets for paginated presentation.
-  const ordinal = ip => ip.split('.').reduce((v,n)=>v*256+Number(n),0);
-  const ipText = n => [24,16,8,0].map(bit=>(n>>>bit)&255).join('.');
+  const {ordinal,ipText}=window.IPv4;
   function editor(){
     endComparison();
     const s=net(),c=stat();
@@ -579,7 +781,11 @@
             reserved:+fields[3].value,growth:+fields[4].value,gateway:fields[5].checked};
         });
         if(!confirmScope(v.site_id,v.scope_id))return false;
-        const data=await preview(plan,'split',{division:{parent:v.parent.trim(),site_id:v.site_id,scope_id:v.scope_id,needs}});
+        const division={parent:v.parent.trim(),site_id:v.site_id,scope_id:v.scope_id,needs};
+        const data=await preview(plan,'split',{division});
+        // Keep the first compatible expert split editable in the same guided form.
+        if(!snapshot&&!g.changed&&needs.every(n=>n.static+n.dynamic>0)&&new Set(needs.map(n=>n.name)).size===needs.length)
+          data.form=division;
         if(!data.applicable)throw Error(data.report.issues.filter(i=>i.code!=='PENDING').map(issueText).join(' '));
         const added=data.plan.subnets.slice(plan.subnets.length);
         modal('子网划分预览',added.map(x=>`<div class="ip-node"><h3>${escape(x.name)}　${escape(x.cidr)}</h3>
@@ -597,7 +803,7 @@
       el.querySelector('button').onclick=()=>el.remove();
       $('needs').append(el);
     }
-    add('设备管理网',[20,8,6,4]);add('独立返看网',[4,10,2,3]);add('编码发送网',[6,0,2,2]);
+    for(const n of window.IPGuide.initial(empty()).form.needs)add(n.name,[n.static,n.dynamic,n.reserved,n.growth]);
     click('more',()=>add());
   }
   function importDialog(){
@@ -612,11 +818,13 @@
         const csv=file.name.toLowerCase().endsWith('.csv');
         const data=await request('ipam/import-preview',{...base(),...(csv?{plan,csv:text}:{plan:JSON.parse(text)})});
         if(!data.applicable)throw Error(data.report.issues.filter(i=>!i.warning&&i.code!=='PENDING').slice(0,12).map(issueText).join('；'));
+        if(!csv)data.form=null;
         modal(csv?'合并接口':'替换本页规划',problems(data.report)+diff(data.plan,plan),'加入本页草案',()=>stage(data));
         return false;
       });
   }
   async function demo(){
+    if(g.changed||g.candidate)throw Error('新手版还有未采用的输入，请先完成或放弃编辑。');
     const p=empty(),at=i=>'10.83.6.'+i;
     for(const [name,lo,bits,total,res,pool,dyn] of [['设备管理网',0,26,20,6,40,8],['独立返看网',64,27,4,2,80,10],['编码发送网',96,28,6,2,0,0]]){
       const id='demo-'+lo;
@@ -631,6 +839,8 @@
     }
     const data=await request('ipam/preview',{plan:p});sample=true;stage(data,'示例不会写入台账。可试选已规划地址，再推荐候选。点击“重新载入”退出示例。');
   }
+  const guide=window.IPGuide.controller({$,btn,input,option,escape,click,ref,label,modal,preview,request,problems,
+    empty,render,save:review,adopt,confirmScope,changed,focus,message});
   window.addEventListener('hashchange',switchTab);
   switchTab();
 })();
