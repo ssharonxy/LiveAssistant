@@ -58,10 +58,11 @@ func (f *finding) set(status, reason, advice string) {
 	f.Reason = reason
 	f.Advice = advice
 }
-func addressFinding(f finding, j ipam.Jack, p ipam.Port, now time.Time) finding {
+func addressFinding(f finding, j ipam.Jack, p ipam.Port, subnet ipam.Subnet, now time.Time) finding {
 	f.Stage = "address"
 	f.ID = f.Port + "/address"
 	f.Source = j.Source
+	differences := j.Differences(p, subnet)
 	t, err := time.Parse(time.RFC3339, j.At)
 	if err == nil {
 		f.At = &t
@@ -77,10 +78,10 @@ func addressFinding(f finding, j ipam.Jack, p ipam.Port, now time.Time) finding 
 		f.set(unknown, "缺少实际 IP", "核对身份和接口后登记实际 IP")
 	case t.After(now) || now.Sub(t) > manualTTL:
 		f.set(unknown, "人工核对记录已过期", "请重新核对地址和时间")
+	case len(differences) > 0:
+		f.set(trouble, strings.Join(differences, "；"), "核实设备和网口，修正现场配置或另建规划草案")
 	case p.Mode == "dhcp":
 		f.set(unknown, "动态地址 "+j.Observed+"，租约待核实", "核对 DHCP 租约与地址池")
-	case j.Observed != p.IP:
-		f.set(trouble, "规划 "+p.IP+"，实测 "+j.Observed, "核实设备和网口，修正现场配置或另建规划草案")
 	default:
 		f.set(good, "地址一致 · "+p.IP, "仅核对地址，不能证明业务正常")
 	}
@@ -163,8 +164,12 @@ func evaluate(db ipam.State, program string, agents []collector.Status, now time
 	v := db.Relations()
 	out := summary{At: now, Revision: db.Revision, Programs: v.Programs, Devices: []deviceStatus{}, Findings: []finding{}, Counts: map[string]int{good: 0, trouble: 0, unknown: 0, excluded: 0}}
 	planned := map[string]ipam.Port{}
+	subnets := map[string]ipam.Subnet{}
 	if cur := db.Current(); cur != nil {
 		out.Version = cur.Revision
+		for _, s := range cur.Plan.Subnets {
+			subnets[s.ID] = s
+		}
 		for _, p := range cur.Plan.Ports {
 			planned[p.Key()] = p
 		}
@@ -201,7 +206,7 @@ func evaluate(db ipam.State, program string, agents []collector.Status, now time
 			if p.ID == "" && j.Mode != "none" {
 				out.Pending++
 			}
-			address := addressFinding(f, j, p, now)
+			address := addressFinding(f, j, p, subnets[p.Subnet], now)
 			if address.Status == unknown {
 				out.Unverified++
 			}

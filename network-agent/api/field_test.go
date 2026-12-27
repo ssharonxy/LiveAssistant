@@ -161,3 +161,20 @@ func TestExplicitFieldSourceLifecycle(t *testing.T) {
 	}
 	put("inventory", `{"base_revision":3,"devices":[]}`, 200)
 }
+
+func TestAddressConfigurationDifferences(t *testing.T) {
+	now := time.Now()
+	p := ipam.Port{ID: "LAN", Mode: "static", IP: "192.168.10.30"}
+	s := ipam.Subnet{CIDR: "192.168.10.0/24", Site: "local", Scope: "main", Gateway: "192.168.10.1"}
+	j := ipam.Jack{Mode: "static", Observed: p.IP, At: now.Format(time.RFC3339), Source: "人工", Mask: "255.255.0.0", Gateway: "192.168.10.2", Scope: "local:other"}
+	f := addressFinding(finding{}, j, p, s, now)
+	if f.Status != trouble || !strings.Contains(f.Reason, "掩码") || !strings.Contains(f.Reason, "网关") || !strings.Contains(f.Reason, "地址域") {
+		t.Fatal(f)
+	}
+	j.Mask = "255.255.255.0"
+	j.Gateway = s.Gateway
+	j.Scope = "local:main"
+	if f = addressFinding(finding{}, j, p, s, now); f.Status != good {
+		t.Fatal(f)
+	}
+}

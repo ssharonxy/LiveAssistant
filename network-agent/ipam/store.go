@@ -20,14 +20,15 @@ var ErrInvalid = errors.New("请先解决台账中的错误")
 var ErrLarge = errors.New("台账超过容量限制，请导出备份并分开管理")
 
 type Version struct {
-	Devices  []Device  `json:"devices,omitempty"`
-	Activity *Activity `json:"activity,omitempty"`
-	Form     *Division `json:"form,omitempty"`
-	Revision uint64    `json:"revision"`
-	At       time.Time `json:"updated_at"`
-	Author   string    `json:"author,omitempty"`
-	Reason   string    `json:"reason,omitempty"`
-	Plan     Plan      `json:"plan"`
+	Studio   *StudioForm `json:"studio,omitempty"`
+	Devices  []Device    `json:"devices,omitempty"`
+	Activity *Activity   `json:"activity,omitempty"`
+	Form     *Division   `json:"form,omitempty"`
+	Revision uint64      `json:"revision"`
+	At       time.Time   `json:"updated_at"`
+	Author   string      `json:"author,omitempty"`
+	Reason   string      `json:"reason,omitempty"`
+	Plan     Plan        `json:"plan"`
 }
 
 type State struct {
@@ -242,6 +243,9 @@ func (s *Store) edit(base uint64, apply func(*State) error) (State, error) {
 	return db, s.write(db)
 }
 func (s *Store) UpdateDevices(base uint64, draft *Plan, form *Division, devices []Device, author, reason string) (State, Report, error) {
+	return s.SavePlan(base, draft, form, devices, nil, author, reason, nil)
+}
+func (s *Store) SavePlan(base uint64, draft *Plan, form *Division, devices []Device, studio *StudioForm, author, reason string, local []string) (State, Report, error) {
 	var r Report
 	state, err := s.edit(base, func(db *State) error {
 		if draft == nil && db.Draft == nil {
@@ -253,11 +257,17 @@ func (s *Store) UpdateDevices(base uint64, draft *Plan, form *Division, devices 
 		}
 		if draft == nil {
 			devices = db.Draft.Devices
+			studio = db.Draft.Studio
 		} else if devices == nil && db.Draft != nil {
 			devices = db.Draft.Devices
 		}
 		plan = db.WithEvidence(plan)
-		r = Validate(plan)
+		if studio != nil && !studio.valid() {
+			r.fail("", "studio", "BAD_STUDIO", "请核对工作室设备组、数量及网口")
+			return ErrInvalid
+		}
+		merged := mergeDevices(db.Devices(), devices, plan)
+		r, _ = inspectField(plan, merged, local)
 		if plan.CheckShape() != nil || draft == nil && !r.Valid {
 			return ErrInvalid
 		}
@@ -282,14 +292,14 @@ func (s *Store) UpdateDevices(base uint64, draft *Plan, form *Division, devices 
 		if form != nil && !checkForm(plan, *form, &r) {
 			return ErrInvalid
 		}
-		v := Version{Revision: db.Revision + 1, At: time.Now().UTC(), Author: author, Reason: reason, Plan: plan, Activity: s.activity, Form: form}
+		v := Version{Studio: studio, Revision: db.Revision + 1, At: time.Now().UTC(), Author: author, Reason: reason, Plan: plan, Activity: s.activity, Form: form}
 		if devices != nil {
 			if e := checkDevices(devices); e != nil {
 				r.fail("", "devices", "INVALID_DEVICE", e.Error())
 				return ErrInvalid
 			}
 		}
-		v.Devices = mergeDevices(db.Devices(), devices, plan)
+		v.Devices = merged
 		if draft != nil {
 			db.Draft = &v
 		} else {

@@ -3,6 +3,7 @@ package ipam
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -26,6 +27,9 @@ type Jack struct {
 	Observed string `json:"observed_ip,omitempty"`
 	At       string `json:"observed_at,omitempty"`
 	Source   string `json:"source,omitempty"`
+	Mask     string `json:"observed_mask,omitempty"`
+	Gateway  string `json:"observed_gateway,omitempty"`
+	Scope    string `json:"observed_domain,omitempty"`
 }
 
 func PortIndex(devices []Device) map[string]Jack {
@@ -61,11 +65,26 @@ func checkDevices(devices []Device) error {
 			}
 			ports[k] = true
 			if p.Observed != "" {
+				if p.Mask != "" {
+					n, ok := ipv4(p.Mask)
+					if !ok || n == 0 || (n|(n-1)) != (1<<32)-1 {
+						return fmt.Errorf("请核实 %s 的实测掩码", k)
+					}
+				}
+				if _, ok := ipv4(p.Gateway); p.Gateway != "" && !ok {
+					return fmt.Errorf("请核实 %s 的实测网关", k)
+				}
+				if p.Scope != "" {
+					site, scope, _ := strings.Cut(p.Scope, ":")
+					if !idPattern.MatchString(site) || !idPattern.MatchString(scope) {
+						return fmt.Errorf("实测地址域请使用 场地:地址域")
+					}
+				}
 				t, e := time.Parse(time.RFC3339, p.At)
 				if _, ok := ipv4(p.Observed); !ok || p.Mode == "none" || e != nil || t.IsZero() || !textOK(p.Source) {
 					return fmt.Errorf("请核对 %s 的实际 IP、时间和来源", k)
 				}
-			} else if p.Source != "" || p.At != "" {
+			} else if p.Source != "" || p.At != "" || p.Scope != "" || p.Mask != "" || p.Gateway != "" {
 				return fmt.Errorf("%s 缺少实际 IP", k)
 			}
 		}
@@ -140,6 +159,38 @@ func (db State) WithEvidence(plan Plan) Plan {
 	return plan
 }
 
+func (db State) Report(plan Plan, local []string) Report {
+	r, _ := inspectField(db.WithEvidence(plan), db.Devices(), local)
+	return r
+}
+
+// Rebase only draft additions onto current inventory. A deleted device or
+// jack from the old inventory must never be reintroduced by confirmation.
+func rebaseDraft(draft *Version, before, after []Device) {
+	known := map[string]bool{}
+	for _, d := range before {
+		known[d.ID] = true
+	}
+	prior := PortIndex(before)
+	var additions []Device
+	for _, d := range draft.Devices {
+		if known[d.ID] {
+			var ports []Jack
+			for _, j := range d.Ports {
+				if _, existed := prior[d.ID+":"+j.ID]; !existed {
+					ports = append(ports, j)
+				}
+			}
+			if len(ports) == 0 {
+				continue
+			}
+			d.Ports = ports
+		}
+		additions = append(additions, d)
+	}
+	draft.Devices = mergeDevices(after, additions, draft.Plan)
+}
+
 func (s *Store) SaveInventory(base uint64, devices []Device) (State, error) {
 	return s.edit(base, func(db *State) error {
 		if err := checkDevices(devices); err != nil {
@@ -171,7 +222,35 @@ func (s *Store) SaveInventory(base uint64, devices []Device) (State, error) {
 		if e := db.Field.checkRefs(ports); e != nil {
 			return e
 		}
+		if db.Draft != nil {
+			rebaseDraft(db.Draft, db.Devices(), devices)
+			if e := checkDevices(db.Draft.Devices); e != nil {
+				return e
+			}
+		}
 		db.Inventory = devices
 		return nil
 	})
+}
+
+// Differences compares only measured fields. An omitted field is unknown.
+func (j Jack) Differences(p Port, subnet Subnet) []string {
+	var changes []string
+	compare := func(label, actual, expected string) {
+		if actual != "" && actual != expected {
+			if expected == "" {
+				expected = "未登记"
+			}
+			changes = append(changes, label+"规划 "+expected+"，实测 "+actual)
+		}
+	}
+	if p.IP != "" {
+		compare("", j.Observed, p.IP)
+	}
+	if net, err := block(subnet.CIDR); err == nil {
+		compare("掩码", j.Mask, address(1<<32-net.size()))
+		compare("网关", j.Gateway, subnet.Gateway)
+		compare("地址域", j.Scope, subnet.domain())
+	}
+	return changes
 }

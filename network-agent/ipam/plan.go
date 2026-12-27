@@ -22,16 +22,17 @@ type Plan struct {
 func Empty() Plan { return Plan{Schema, []Subnet{}, []Port{}} }
 
 type Subnet struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	Site      string  `json:"site_id"`
-	Scope     string  `json:"scope_id"`
-	CIDR      string  `json:"cidr"`
-	Parent    string  `json:"parent,omitempty"`
-	Gateway   string  `json:"gateway,omitempty"`
-	VLAN      int     `json:"vlan,omitempty"`
-	Interface string  `json:"interface_id,omitempty"`
-	Ranges    []Range `json:"ranges,omitempty"`
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Site      string     `json:"site_id"`
+	Scope     string     `json:"scope_id"`
+	CIDR      string     `json:"cidr"`
+	Parent    string     `json:"parent,omitempty"`
+	Gateway   string     `json:"gateway,omitempty"`
+	VLAN      int        `json:"vlan,omitempty"`
+	Interface string     `json:"interface_id,omitempty"`
+	Static    []Interval `json:"static_ranges,omitempty"`
+	Ranges    []Range    `json:"ranges,omitempty"`
 }
 type Range struct {
 	Kind  string `json:"kind"`
@@ -84,9 +85,10 @@ type Capacity struct {
 	Candidate string     `json:"candidate,omitempty"`
 }
 type Report struct {
-	Issues     []Issue    `json:"issues"`
-	Statistics []Capacity `json:"statistics"`
-	Valid      bool       `json:"valid"`
+	Next       map[string]string `json:"next_ip,omitempty"`
+	Issues     []Issue           `json:"issues"`
+	Statistics []Capacity        `json:"statistics"`
+	Valid      bool              `json:"valid"`
 }
 
 func (r *Report) add(ref, field, code, msg string, warn bool) {
@@ -235,11 +237,16 @@ func (p Plan) CheckShape() error {
 	}
 	ids := map[string]bool{}
 	for i, s := range p.Subnets {
-		if !idPattern.MatchString(s.ID) || !idPattern.MatchString(s.Site) || !idPattern.MatchString(s.Scope) || !textOK(s.Name) || ids[s.ID] || len(s.Ranges) > 128 {
+		if !idPattern.MatchString(s.ID) || !idPattern.MatchString(s.Site) || !idPattern.MatchString(s.Scope) || !textOK(s.Name) || ids[s.ID] || len(s.Ranges) > 128 || len(s.Static) > 128 {
 			return fmt.Errorf("第 %d 个子网的名称、编号、场地、地址域或区间数量无效，编号不能重复", i+1)
 		}
 		if len(s.CIDR) > 18 || len(s.Parent) > 18 || len(s.Gateway) > 15 || (s.Interface != "" && !textOK(s.Interface)) {
 			return fmt.Errorf("子网 %s 的前缀、网关或接口格式无效", s.ID)
+		}
+		for _, x := range s.Static {
+			if len(x.First) > 15 || len(x.Last) > 15 {
+				return fmt.Errorf("子网 %s 的静态授权区间格式无效", s.ID)
+			}
 		}
 		for _, x := range s.Ranges {
 			if len(x.Kind) > 16 || len(x.First) > 15 || len(x.Last) > 15 {
@@ -272,6 +279,10 @@ func (p Plan) CheckShape() error {
 
 func Validate(plan Plan) Report { r, _ := inspect(plan); return r }
 func inspect(plan Plan) (Report, map[string]*pool) {
+	return inspectField(plan, nil, nil)
+}
+
+func inspectField(plan Plan, devices []Device, local []string) (Report, map[string]*pool) {
 	r := Report{Valid: true, Issues: []Issue{}, Statistics: []Capacity{}}
 	pools := map[string]*pool{}
 	if e := plan.CheckShape(); e != nil {
@@ -320,6 +331,22 @@ func inspect(plan Plan) (Report, map[string]*pool) {
 				r.fail(s.ID, "ranges", "BAD_RANGE", fmt.Sprintf("第 %d 个地址段无效、越界或与网关及其他区间重叠", j+1))
 			}
 		}
+		// Static authorization is an allowlist. Gateway, DHCP and reservations
+		// still take precedence inside it. Legacy expert plans omit the list.
+		if len(s.Static) > 0 {
+			var allowed []span
+			for _, interval := range s.Static {
+				a, ok := ipv4(interval.First)
+				b, end := ipv4(interval.Last)
+				slot := span{a, b + 1}
+				if !ok || !end || a > b || !net.hosts().contains(slot) || slices.ContainsFunc(allowed, slot.overlaps) {
+					r.fail(s.ID, "static_ranges", "BAD_STATIC", "静态授权区间须位于主机范围内，且不能相互重叠")
+					continue
+				}
+				allowed = append(allowed, slot)
+			}
+			q.special = append(q.special, gaps(net.hosts(), allowed)...)
+		}
 	}
 	type measurement struct {
 		value uint64
@@ -328,8 +355,11 @@ func inspect(plan Plan) (Report, map[string]*pool) {
 	measurements := map[string][]measurement{}
 	observed := map[string]string{}
 	candidateFor := map[int]string{}
+	fieldPorts := PortIndex(devices)
 	for _, a := range plan.Ports {
 		k := a.Key()
+		jack := fieldPorts[k]
+		delete(fieldPorts, k)
 		if a.Mode == "none" && a.Subnet == "" && a.IP == "" && a.Observed == "" && !a.Locked {
 			continue
 		}
@@ -344,12 +374,15 @@ func inspect(plan Plan) (Report, map[string]*pool) {
 			if !ok || e != nil {
 				r.fail(k, "observed_ip", "BAD_OBSERVATION", "实测地址需为 IPv4 且有核实时间")
 			} else {
-				key := q.subnet.domain() + ":" + a.Observed
+				domain := q.subnet.domain()
+				if jack.Scope != "" {
+					domain = jack.Scope
+				}
+				key := domain + ":" + a.Observed
 				if owner := observed[key]; owner != "" {
 					r.add(k, "observed_ip", "OBSERVED_DUPLICATE", "实测 IP 与 "+owner+" 相同，请核实时间及租约", true)
 				}
 				observed[key] = k
-				domain := q.subnet.domain()
 				measurements[domain] = append(measurements[domain], measurement{v, k})
 				if !q.network.hosts().has(v) {
 					r.add(k, "observed_ip", "OBSERVED_OUTSIDE", "实测地址不在规划主机范围内", true)
@@ -383,7 +416,7 @@ func inspect(plan Plan) (Report, map[string]*pool) {
 			case !ok || !q.network.hosts().has(n):
 				r.fail(k, "ip", "OUTSIDE", "须使用网段内的主机地址，不能使用网络或广播地址")
 			case slices.ContainsFunc(q.special, func(s span) bool { return s.has(n) }):
-				r.fail(k, "ip", "RESERVED", "与网关、预留段或 DHCP 池冲突")
+				r.fail(k, "ip", "RESERVED", "不在静态授权范围内，或与网关、预留段、DHCP 池冲突")
 			case q.assigned[n] != "":
 				r.fail(k, "ip", "DUPLICATE_IP", "地址 "+a.IP+" 与 "+q.assigned[n]+" 重复")
 				r.Issues[len(r.Issues)-1].Related = q.assigned[n]
@@ -395,14 +428,31 @@ func inspect(plan Plan) (Report, map[string]*pool) {
 			r.fail(k, "mode", "BAD_MODE", "请选择静态、DHCP、网关或无 IP 接口")
 		}
 	}
+	// Unplanned jacks have no subnet association. Treat their addresses
+	// conservatively across overlapping networks unless a scope is known.
+	var extra []measurement
+	for key, j := range fieldPorts {
+		if n, ok := ipv4(j.Observed); ok {
+			if j.Scope != "" {
+				measurements[j.Scope] = append(measurements[j.Scope], measurement{n, key})
+			} else {
+				extra = append(extra, measurement{n, key})
+			}
+		}
+	}
+	for _, ip := range local {
+		if n, ok := ipv4(ip); ok {
+			extra = append(extra, measurement{n, "本机网卡"})
+		}
+	}
 	for _, s := range plan.Subnets {
 		if q := pools[s.ID]; q != nil {
-			for _, observation := range measurements[s.domain()] {
+			for _, observation := range slices.Concat(measurements[s.domain()], extra) {
 				n, a := observation.value, observation.port
 				if q.network.hosts().has(n) {
 					q.observed[n] = a
 					if owner := q.assigned[n]; owner != "" && owner != a {
-						r.add(owner, "ip", "OBSERVED_USED", "实测记录 "+a+" 使用该地址，请复核", true)
+						r.fail(owner, "ip", "OBSERVED_USED", address(n)+" 已由 "+a+" 实测占用，请核实归属后调整")
 					}
 				}
 			}
@@ -419,24 +469,36 @@ func inspect(plan Plan) (Report, map[string]*pool) {
 
 // Allocate fills only unassigned static ports, in stable order, atomically.
 func Allocate(plan Plan, subnet string) (Plan, Report) {
-	return allocate(plan, subnet, nil)
+	return allocateField(plan, subnet, nil, nil, nil)
 }
 
 // AllocateSelected restricts only the targets, never the occupancy data.
 func AllocateSelected(plan Plan, subnet string, keys []string) (Plan, Report) {
-	selected := make(map[string]bool, len(keys))
-	for _, key := range keys {
-		selected[key] = true
+	if keys == nil {
+		keys = []string{}
 	}
-	if subnet == "" || len(keys) == 0 || len(selected) != len(keys) {
-		r := Validate(plan)
-		r.fail(subnet, "port_keys", "BAD_TARGET", "请勾选同一子网中不重复的待分配网口")
-		return plan, r
-	}
-	return allocate(plan, subnet, selected)
+	return (State{}).Allocate(plan, subnet, keys, nil)
 }
-func allocate(plan Plan, subnet string, selected map[string]bool) (Plan, Report) {
-	r, pools := inspect(plan)
+
+// Allocate uses the latest inventory and local addresses, including observations
+// outside the selected ports. A nil key list requests the whole subnet.
+func (db State) Allocate(plan Plan, subnet string, keys []string, local []string) (Plan, Report) {
+	var selected map[string]bool
+	if keys != nil {
+		selected = map[string]bool{}
+		for _, key := range keys {
+			selected[key] = true
+		}
+		if subnet == "" || len(keys) == 0 || len(selected) != len(keys) {
+			r := db.Report(plan, local)
+			r.fail(subnet, "port_keys", "BAD_TARGET", "请勾选同一子网中不重复的待分配网口")
+			return plan, r
+		}
+	}
+	return allocateField(db.WithEvidence(plan), subnet, selected, db.Devices(), local)
+}
+func allocateField(plan Plan, subnet string, selected map[string]bool, devices []Device, local []string) (Plan, Report) {
+	r, pools := inspectField(plan, devices, local)
 	if !r.OnlyPending() {
 		return plan, r
 	}
@@ -475,5 +537,6 @@ func allocate(plan Plan, subnet string, selected map[string]bool) (Plan, Report)
 			q.free = q.free[1:]
 		}
 	}
-	return out, Validate(out)
+	r, _ = inspectField(out, devices, local)
+	return out, r
 }

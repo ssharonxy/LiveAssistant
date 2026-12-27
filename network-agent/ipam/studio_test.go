@@ -85,3 +85,88 @@ func TestStudioBoundaryAndScope(t *testing.T) {
 		}
 	}
 }
+
+func TestStudioRecheckInventoryOnConfirm(t *testing.T) {
+	store := Store{Path: filepath.Join(t.TempDir(), "db.json")}
+	plan := Empty()
+	plan.Subnets = []Subnet{{ID: "lan", Name: "现场", Site: "a", Scope: "b", CIDR: "192.168.10.0/24", Gateway: "192.168.10.1"}}
+	plan.Ports = []Port{{Device: "A", Name: "A", ID: "LAN", Mode: "static", Subnet: "lan"}}
+	devices := []Device{{ID: "A", Name: "A", Use: "摄像机", Ports: []Jack{{ID: "LAN", Mode: "static"}}}, {ID: "B", Name: "B", Use: "摄像机", Ports: []Jack{{ID: "LAN", Mode: "static"}}}}
+	db, e := store.SaveInventory(0, devices)
+	if e != nil {
+		t.Fatal(e)
+	}
+	keys := []string{"A:LAN"}
+	out, r := db.PlanDevices(plan, devices, "lan", keys, nil)
+	if !r.Valid || r.Statistics[0].Available != 77 || r.Next[keys[0]] != "192.168.10.31" {
+		t.Fatal(out, r)
+	}
+	bad := out
+	bad.Ports = []Port{out.Ports[0]}
+	bad.Ports[0].IP = "192.168.10.200"
+	if _, r = db.PlanDevices(bad, devices, "lan", keys, nil); r.OnlyPending() {
+		t.Fatal("unauthorized", r)
+	}
+	form := &StudioForm{Batch: "b", Selected: keys, NoDHCP: true}
+	db, _, e = store.SavePlan(db.Revision, &out, nil, devices, form, "", "", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	devices[1].Ports[0] = Jack{ID: "LAN", Mode: "static", Observed: out.Ports[0].IP, At: "2025-02-12T00:00:00Z", Source: "人工"}
+	db, e = store.SaveInventory(db.Revision, devices)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, r = db.PlanDevices(out, nil, "lan", keys, nil); r.OnlyPending() || !issue(r, "OBSERVED_USED") {
+		t.Fatal(r)
+	}
+	if _, r, e = store.Update(db.Revision, nil, "op", "confirm"); !errors.Is(e, ErrInvalid) || !issue(r, "OBSERVED_USED") {
+		t.Fatal(r, e)
+	}
+	db, e = store.SaveInventory(db.Revision, devices[:1])
+	if e != nil {
+		t.Fatal(e)
+	}
+	db, _, e = store.Update(db.Revision, nil, "op", "confirm")
+	if e != nil || len(db.Devices()) != 1 || db.Current().Studio == nil || !db.Current().Studio.NoDHCP {
+		t.Fatal(e, db)
+	}
+}
+
+func TestStudioAuthorizedNext(t *testing.T) {
+	plan := Empty()
+	plan.Subnets = []Subnet{{ID: "lan", Name: "现场", Site: "a", Scope: "b", CIDR: "10.0.0.0/24", Static: []Interval{{"10.0.0.30", "10.0.0.32"}, {"10.0.0.200", "10.0.0.200"}}}}
+	plan.Ports = []Port{{Device: "A", Name: "A", ID: "LAN", Mode: "static", Subnet: "lan"}}
+	d := []Device{{ID: "A", Name: "A", Use: "摄像机", Ports: []Jack{{ID: "LAN", Mode: "static"}}}}
+	db := State{}
+	for _, want := range []string{"10.0.0.32", "10.0.0.200", ""} {
+		out, r := db.PlanDevices(plan, d, "lan", []string{"A:LAN"}, []string{"10.0.0.31"})
+		if !r.Valid || r.Next["A:LAN"] != want || r.Statistics[0].Available != 2 {
+			t.Fatal(r)
+		}
+		plan = out
+		plan.Ports[0].IP = want
+	}
+}
+
+func TestExpertOccupancyAndStaticRanges(t *testing.T) {
+	plan := Empty()
+	plan.Subnets = []Subnet{{ID: "lan", Name: "现场", Site: "a", Scope: "b", CIDR: "10.0.0.0/24", Static: []Interval{{"10.0.0.30", "10.0.0.33"}}}}
+	plan.Ports = []Port{{Device: "A", Name: "A", ID: "LAN", Mode: "static", Subnet: "lan"}}
+	db := State{Inventory: []Device{{ID: "B", Name: "B", Use: "编码", Ports: []Jack{{ID: "MGMT", Mode: "static", Observed: "10.0.0.30", Source: "人工", At: "2026-01-01T00:00:00Z"}}}}}
+	local := []string{"10.0.0.31"}
+	for _, keys := range [][]string{nil, {"A:LAN"}} {
+		result, r := db.Allocate(plan, "lan", keys, local)
+		if !r.Valid || result.Ports[0].IP != "10.0.0.32" || r.Statistics[0].Available != 1 {
+			t.Fatal(result, r)
+		}
+	}
+	db.Inventory[0].Ports[0].Scope = "a:other"
+	if r := db.Report(plan, local); r.Statistics[0].Available != 3 {
+		t.Fatal(r)
+	}
+	plan.Subnets[0].Static = append(plan.Subnets[0].Static, Interval{"10.0.0.33", "10.0.0.34"})
+	if r := Validate(plan); !issue(r, "BAD_STATIC") {
+		t.Fatal(r)
+	}
+}

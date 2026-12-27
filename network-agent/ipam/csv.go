@@ -147,7 +147,7 @@ func Configuration(v *Version, devices []Device) (string, error) {
 	b.WriteString("\ufeff")
 	w := csv.NewWriter(&b)
 	w.UseCRLF = true
-	w.Write([]string{"活动", "活动编号", "版本", "设备编号", "设备", "网口", "用途", "地址方式", "规划 IP", "掩码", "网关", "实际 IP", "核对时间", "来源"})
+	w.Write([]string{"活动", "活动编号", "版本", "设备编号", "设备", "网口", "用途", "地址方式", "规划 IP", "掩码", "网关", "实际 IP", "核对时间", "来源", "地址域", "实测掩码", "实测网关", "实测地址域", "核对状态"})
 	nets := map[string]Subnet{}
 	for _, s := range v.Plan.Subnets {
 		nets[s.ID] = s
@@ -168,7 +168,25 @@ func Configuration(v *Version, devices []Device) (string, error) {
 		if use == "" {
 			use = d.Use
 		}
-		w.Write([]string{v.Activity.Name, v.Activity.ID, strconv.FormatUint(v.Revision, 10), p.Device, p.Name, p.ID, use, mode, p.IP, mask, s.Gateway, j.Observed, j.At, j.Source})
+		status := "待核实"
+		switch {
+		case p.Mode == "none":
+			status = "无 IP"
+		case j.Observed == "":
+		case len(j.Differences(p, s)) > 0:
+			status = "不一致"
+		case d.Placeholder:
+			status = "身份待确认"
+		case p.Mode == "dhcp":
+			status = "租约待核实"
+		case j.Observed == p.IP:
+			status = "IP 一致"
+		}
+		domain := ""
+		if s.ID != "" {
+			domain = s.domain()
+		}
+		w.Write([]string{v.Activity.Name, v.Activity.ID, strconv.FormatUint(v.Revision, 10), p.Device, p.Name, p.ID, use, mode, p.IP, mask, s.Gateway, j.Observed, j.At, j.Source, domain, j.Mask, j.Gateway, j.Scope, status})
 	}
 	w.Flush()
 	return b.String(), w.Error()

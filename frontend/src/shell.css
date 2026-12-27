@@ -90,3 +90,18 @@ pre{overflow:auto;max-width:100%}
 .count[data-count="待核实"]{color:#985606}
 .count[data-count="本场设备"]{color:var(--ink)}
 #field .card .badge{margin-bottom:10px}
+
+#ipam .studio-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,183px),1fr));gap:10px;margin:14px 0 10px}
+#ipam .studio-groups div{padding:12px 14px;background:var(--wash);border-radius:9px}
+#ipam .studio-groups small{display:block;margin-top:5px}
+#ipam #ip-breakdown,#ipam #ip-use-actual{margin-bottom:12px}
+#ipam .studio-space{font-size:14px;line-height:1.9}
+#ipam .studio-bar,#ipam .studio-key{display:flex;margin:9px 0;overflow:hidden;border-radius:6px}
+#ipam .studio-bar{height:13px}
+#ipam .studio-key{flex-wrap:wrap;gap:8px 20px}
+#ipam .studio-key span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:var(--band)}
+#ipam .studio-bar i{background:var(--band)}
+.studio-space :is(i,span):nth-child(1){--band:#236ca2}
+.studio-space :is(i,span):nth-child(2){--band:#16a48e}
+.studio-space :is(i,span):nth-child(3){--band:#d77f32}
+.studio-space :is(i,span):nth-child(4){--band:#bbccd6}

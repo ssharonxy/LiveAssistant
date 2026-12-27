@@ -78,7 +78,10 @@ window.Inventory=(()=>{
       const ports=d?.ports||[{port_id:'LAN',mode:'static'}];
       const jack=(p,i)=>`<fieldset data-jack><legend>接口 ${i+1}</legend><div class="fields">
         ${field('port','接口编号',p.port_id,'required '+(d&&i<ports.length?'readonly':''))}${mode(p.mode)}${field('purpose','网口用途',p.use)}
-        ${field('actual','实际 IP',p.observed_ip)}${field('source','核对来源',p.source||'人工核对')}
+        ${field('actual','实际 IP',p.observed_ip)}
+        ${field('observed_mask','实测掩码',p.observed_mask,'placeholder="255.255.255.0"')}
+        ${field('observed_gateway','实测网关',p.observed_gateway)}
+        ${field('observed_domain','实测地址域（场地:地址域）',p.observed_domain,'placeholder="local:main"')}${field('source','核对来源',p.source||'人工核对')}
         ${field('at','核对时间',p.observed_at?localTime(p.observed_at):'','type="datetime-local" step="1"')}
         <button type="button" data-remove>移除接口</button></div></fieldset>`;
       dialog(d?'编辑与核对 · '+esc(d.device_id):'添加设备',`<div class="fields">
@@ -86,7 +89,7 @@ window.Inventory=(()=>{
         ${field('role','角色',d?.role)}<label>主备关联<select name="peer"><option value="">无</option>${devices.filter(x=>x!==d).map(x=>`<option value="${esc(x.device_id)}" ${d?.peer===x.device_id?'selected':''}>${esc(x.name)} · ${esc(x.device_id)}</option>`).join('')}</select></label>
         <label><input type="checkbox" name="critical" ${d?.critical?'checked':''}> 关键设备</label>
         <label><input type="checkbox" name="placeholder" ${d?.placeholder?'checked':''}> 身份待确认</label></div>
-        <p>核对设备身份和网口后填写实测值。时间留空时，新增或更改地址按保存时间记录。</p>
+        <p>核对设备身份和网口后填写实测值。时间留空时，新增或更改地址按保存时间记录。实测参数按现场核对结果填写，未核实可留空。</p>
         <div id="jacks">${ports.map(jack).join('')}</div><button type="button" id="add-jack">＋ 接口</button>`,f=>{
         const obj={...d,device_id:d?.device_id||'dev-'+uid(),name:f.get('name').trim(),use:f.get('use').trim(),model:f.get('model').trim(),
           role:f.get('role').trim(),peer:f.get('peer'),critical:f.has('critical'),placeholder:f.has('placeholder'),ports:[]};
@@ -96,7 +99,9 @@ window.Inventory=(()=>{
           const prior=ports.find(x=>x.port_id===j.port_id);
           if(read('actual')){
             const at=read('at');
-            const changed=prior?.observed_ip!==read('actual');
+            const fields=['observed_mask','observed_gateway','observed_domain'];
+            for(const k of fields)j[k]=read(k);
+            const changed=prior?.observed_ip!==read('actual')||fields.some(k=>(prior?.[k]||'')!==j[k]);
             const useNow=!at||changed&&prior?.observed_at&&localTime(prior.observed_at)===at;
             Object.assign(j,{observed_ip:read('actual'),observed_at:(useNow?new Date():new Date(at)).toISOString(),source:read('source')});
           }
@@ -126,9 +131,22 @@ window.Inventory=(()=>{
       <select id="filter-device" aria-label="筛选状态"><option value="">全部状态</option><option>需处理</option><option>待核实</option><option>检查正常</option><option>未纳入</option></select>
       <button id="add-device">添加设备</button><button id="batch">批量录入</button><button id="import-dev">导入</button>
       ${!devices.length||devices.some(d=>groups.some(g=>g[0]===d.group))?'<button id="studio">工作室模板</button>':''}
-      <button class="primary" id="plan-selection">一键规划 IP</button></div>
+      <button class="primary" id="plan-selection">一键规划 IP</button>
+      ${db.current?'<button id="precheck">开播前检查</button>':''}</div>
       <p id="device-count"></p><div id="device-list" class="sheet"></div><dialog id="device-dialog"></dialog>
       <datalist id="uses">${['管理','制作','摄像机','编码','返看','网络基础','通用'].map(s=>'<option>'+s+'</option>').join('')}</datalist>`;
+    if($('precheck'))$('precheck').onclick=async()=>{
+      const button=$('precheck');
+      button.disabled=true;
+      try{
+        const result=await api('field/checks',{base_revision:db.revision,version:db.current.revision,
+          port_keys:picked.size?[...picked]:undefined});
+        if(activityID!==ui.id||location.hash==='#ipam')return;
+        $('notice').textContent='已检查 · '+result.last_check.note+'。仅使用已有记录。';
+        await mount();
+      }catch(e){$('notice').textContent=e.message}
+      finally{button.disabled=false}
+    };
     $('add-device').onclick=()=>edit();
     $('batch').onclick=()=>batch(false);
     if($('studio'))$('studio').onclick=()=>batch(true);
@@ -169,10 +187,20 @@ window.Inventory=(()=>{
     }
     $('find-device').oninput=$('filter-device').onchange=list;
     $('device-list').onclick=e=>{if(e.target.dataset.edit!=null)edit(devices[e.target.dataset.edit])};
-    $('device-list').onchange=e=>{if(e.target.type==='checkbox')picked[e.target.checked?'add':'delete'](e.target.value)};
+    const planningURL=()=>url('devices.html',picked.size?{ports:[...picked].join(',')}:{})+'#ipam';
+    const updateLinks=()=>{
+      $('ip-tabs').querySelector('a[href*="#ipam"]').href=planningURL();
+      if($('precheck'))$('precheck').textContent=picked.size?'检查所选网口（'+picked.size+'）':'开播前检查';
+    };
+    updateLinks();
+    $('device-list').onchange=e=>{
+      if(e.target.type!=='checkbox')return;
+      picked[e.target.checked?'add':'delete'](e.target.value);
+      updateLinks();
+    };
     $('plan-selection').onclick=()=>{
       if(!picked.size&&!confirm(devices.length?'未勾选网口，将带入本场全部适用网口，进入后可调整范围。':'本场为空，使用可编辑的 12 台工作室模板？'))return;
-      location.href=url('devices.html',picked.size?{ports:[...picked].join(',')}:{})+'#ipam';
+      location.href=planningURL();
     };
     list();
   }
