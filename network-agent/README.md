@@ -2,6 +2,8 @@
 
 [八周实验操作手册](../research/EXPERIMENTS.md) 包含 Agent B、多主机归档、试验控制、盲测和前端回放。运行 `sh research/reproduce.sh "$(mktemp -d)/study" --serve` 可启动本机模拟演示。
 
+[现场工作区说明](../frontend/README.md) 介绍设备清单、现场任务用途、节目来源绑定、证据时效和检查记录。只有明确配置 `"purpose":"field"` 的 LIVE 任务可用于现场。
+
 [设备子网规划使用说明](ipam/README.md) 包含离线示例、CSV 与 JSON 导入、地址分配和版本恢复。执行 `go run ./network-agent` 后打开[子网规划](http://127.0.0.1:17890/devices.html#ipam)，无需启动采集任务。
 
 ## Agent A
@@ -27,7 +29,7 @@ python3 -B research/evidence.py "$work/mock.db" --import-dir "$work/archive"
 python3 -B research/evidence.py "$work/mock.db"
 ```
 
-保留证据服务，在另一个终端从仓库根目录运行下列命令。采集页每两秒刷新。浏览器访问 http://127.0.0.1:17890/monitor.html ，选择模拟试验 T001 或 T101。T001 在 30 至 40 秒窗口内包含 A2 的有效否定值和 P2 的缺测。T101 为设备与网络模拟状态，其中 A3 刻意未核实。两轮均无真实媒体。
+保留证据服务，在另一个终端从仓库根目录运行下列命令。采集页每两秒刷新。浏览器访问 http://127.0.0.1:17890/evidence.html ，选择模拟试验 T001 或 T101。T001 在 30 至 40 秒窗口内包含 A2 的有效否定值和 P2 的缺测。T101 为设备与网络模拟状态，其中 A3 刻意未核实。两轮均无真实媒体。
 
 ```sh
 preview=$(mktemp -d)

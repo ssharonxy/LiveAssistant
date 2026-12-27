@@ -13,6 +13,7 @@ import (
 )
 
 type planRequest struct {
+	Devices  []ipam.Device  `json:"devices"`
 	Keys     []string       `json:"port_keys"`
 	Form     *ipam.Division `json:"form"`
 	Added    []ipam.Port    `json:"added_ports"`
@@ -33,6 +34,9 @@ func planningError(w http.ResponseWriter, code int, msg string) {
 func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/ipam/")
 	methods := map[string]string{"tools": "POST", "plan": "GET", "history": "GET", "export": "GET", "preview": "POST", "import-preview": "POST", "draft": "PUT", "confirm": "POST"}
+	if (path == "inventory" || path == "links") && (r.Method == "GET" || r.Method == "PUT") {
+		methods[path] = r.Method
+	}
 	if methods[path] == "" {
 		http.NotFound(w, r)
 		return
@@ -69,6 +73,10 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if path == "links" {
+		s.links(w, r, store, db)
+		return
+	}
 	if r.Method == "GET" {
 		servePlan(w, r, path, db)
 		return
@@ -83,16 +91,34 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		planningError(w, 400, "规划字段或 JSON 格式无效")
 		return
 	}
-	if in.Keys != nil && (path != "preview" || in.Action != "allocate_selected") {
+	if path == "inventory" {
+		if in.Base == nil {
+			planningError(w, 400, "缺少基础修订号")
+			return
+		}
+		state, e := store.SaveInventory(*in.Base, in.Devices)
+		if errors.Is(e, ipam.ErrConflict) {
+			planningError(w, 409, e.Error())
+			return
+		}
+		if e != nil {
+			planningError(w, 422, e.Error())
+			return
+		}
+		s.audit(id, "设备清单", strconv.Itoa(len(state.Devices()))+" 台", "", state.Revision)
+		planResponse(w, state, ipam.Validate(state.Working()))
+		return
+	}
+	if in.Keys != nil && (path != "preview" || in.Action != "allocate_selected" && in.Action != "plan_devices") {
 		planningError(w, 400, "指定网口须使用 allocate_selected")
 		return
 	}
 	if path == "confirm" || path == "draft" {
-		if in.Base == nil || (path == "draft") != (in.Plan != nil) {
+		if in.Base == nil || (path == "draft") != (in.Plan != nil) || path == "confirm" && (in.Devices != nil || in.Form != nil || in.Added != nil) {
 			planningError(w, 400, "请提供正确的草案和版本号")
 			return
 		}
-		state, report, e := store.UpdateForm(*in.Base, in.Plan, in.Form, in.Author, in.Reason)
+		state, report, e := store.UpdateDevices(*in.Base, in.Plan, in.Form, in.Devices, in.Author, in.Reason)
 		switch {
 		case errors.Is(e, ipam.ErrConflict), errors.Is(e, ipam.ErrNoDraft):
 			planningError(w, 409, e.Error())
@@ -103,6 +129,7 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		case e != nil:
 			planningError(w, 503, "保存失败，请检查存储权限与容量")
 		default:
+			s.audit(id, map[string]string{"confirm": "规划确认", "draft": "规划草案"}[path], in.Reason, in.Author, state.Revision)
 			planResponse(w, state, report)
 		}
 		return
@@ -146,6 +173,21 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		switch in.Action {
 		case "", "validate":
 			report = ipam.Validate(plan)
+		case "plan_devices":
+			if store == nil || in.Plan == nil || in.Base == nil || in.Subnet == "" || len(in.Keys) == 0 {
+				planningError(w, 400, "请选择活动、现场网段和网口，并核对修订号")
+				return
+			}
+			items, e := s.selectedAddresses()
+			if e != nil {
+				planningError(w, 503, "无法核实本机地址")
+				return
+			}
+			var local []string
+			for _, a := range items {
+				local = append(local, a.IP)
+			}
+			plan, report = db.PlanDevices(plan, in.Devices, in.Subnet, in.Keys, local)
 		case "guided":
 			if in.Plan == nil || store != nil && in.Base == nil {
 				planningError(w, 400, "请提供完整规划和基础修订号")
@@ -175,11 +217,19 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"plan": plan, "report": report, "revision": db.Revision, "applicable": report.OnlyPending()})
 }
 func planResponse(w http.ResponseWriter, db ipam.State, report ipam.Report) {
-	writeJSON(w, 200, map[string]any{"revision": db.Revision, "draft": db.Draft, "current": db.Current(), "report": report})
+	response := map[string]any{"revision": db.Revision, "devices": db.Devices(), "draft": db.Draft, "current": db.Current(), "report": report}
+	if db.Draft != nil {
+		plan := ipam.Empty()
+		if v := db.Current(); v != nil {
+			plan = v.Plan
+		}
+		response["confirmed_report"] = ipam.Validate(db.WithEvidence(plan))
+	}
+	writeJSON(w, 200, response)
 }
 func servePlan(w http.ResponseWriter, r *http.Request, path string, db ipam.State) {
-	if path == "plan" {
-		planResponse(w, db, ipam.Validate(db.Working()))
+	if path == "plan" || path == "inventory" {
+		planResponse(w, db, ipam.Validate(db.WithEvidence(db.Working())))
 		return
 	}
 	q := r.URL.Query()
@@ -229,8 +279,15 @@ func servePlan(w http.ResponseWriter, r *http.Request, path string, db ipam.Stat
 	}
 	format := q.Get("format")
 	switch format {
-	case "csv":
+	case "csv", "config":
 		b, err := ipam.CSV(v.Plan)
+		if format == "config" {
+			devices := v.Devices
+			if db.Current() == v {
+				devices = db.Devices()
+			}
+			b, err = ipam.Configuration(v, devices)
+		}
 		if err != nil {
 			planningError(w, 422, "导出失败")
 			return

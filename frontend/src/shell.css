@@ -1,0 +1,92 @@
+*{box-sizing:border-box}
+:root{--ink:#17344a;--muted:#516f83;--teal:#006f66;--line:#d8e4eb;--wash:#f1f6f8}
+body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+[hidden]{display:none!important}
+header{background:#142e41;color:white}
+nav,.page-title,main.content{width:min(1380px,94%);margin:auto}
+nav,.toolbar,.spread,.row,.head,.controls,.agent-title{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav{gap:clamp(10px,2.6vw,42px);min-height:68px}
+nav a,nav summary{color:#d3e0e9;padding:21px 0 17px;border-bottom:4px solid transparent;white-space:nowrap}
+nav a:hover,nav a[aria-current]{color:white;border-color:#62dac7}
+nav .brand{color:white;font-size:22px;letter-spacing:-.7px;font-weight:600;margin-right:16px;padding:13px 0}
+nav details{position:relative}nav details a{position:absolute;z-index:4;right:0;background:#18394e;padding:12px 23px}
+.spacer{flex:1}.spread,.row,.head,.agent-title{justify-content:space-between}
+.page-title{padding:26px 0 20px}main.content{padding-bottom:50px}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:26px;margin:0}h2{font-size:20px}h3{font-size:16px}
+a,summary{color:var(--teal);cursor:pointer;text-decoration:none;font-weight:500}
+a:hover{text-decoration:underline}summary{padding:8px 0}
+input,button,textarea,select,.button{font:inherit;max-width:100%;min-width:0;border:1px solid #b9ced8;color:var(--ink);border-radius:7px;padding:8px 12px;background:white}
+button,.button{color:var(--teal);font-weight:550;cursor:pointer}button:hover,.button:hover{border-color:var(--teal);background:#e9f8f5}
+.primary,.primary:hover{background:var(--teal);border-color:var(--teal);color:white;padding-inline:19px}.primary:hover{background:#00554e}
+.plain{background:none;border-color:transparent;padding:6px}
+input[type=checkbox],input[type=radio]{accent-color:var(--teal);width:16px;height:16px;vertical-align:middle}
+button:disabled{opacity:.55;cursor:default}textarea{width:100%}label{font-size:14px;color:var(--muted)}
+label input:not([type=checkbox],[type=radio]),label select{display:block;margin-top:4px;width:100%}
+.toolbar,.fields,.grid,.card,.sheet,fieldset{margin:0 0 16px}
+.page-title .toolbar{margin:0;gap:2px}
+.fields,.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));align-items:end}
+.grid{align-items:stretch}.grid>.card{margin:0}.fields{margin-top:14px}.template-row{grid-template-columns:1.3fr 1fr .6fr 1fr 1fr}
+.card,dialog,fieldset,.sheet{border:1px solid var(--line);border-radius:11px;background:white;padding:20px;min-width:0;overflow-wrap:anywhere}
+dialog{width:min(900px,96%);color:var(--ink);max-height:88vh}dialog::backdrop{background:#0d243c80}dialog form{display:grid;gap:14px}
+#choices{display:grid;gap:10px;max-height:38vh;overflow:auto}
+.sheet,.table{overflow:auto}.sheet{padding:0}.sheet>p{padding:22px;margin:0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:14px 16px;font-size:14px;border-bottom:1px solid var(--line)}
+th{background:#e3edf2;color:#4f697e;font-weight:500}tr:last-child td{border-bottom:none}td a{margin:0 5px}
+.portline{display:grid;grid-template-columns:1fr 1.3fr 1.3fr;gap:10px;min-width:320px;padding:4px 0}
+small,.muted,.foot,.hint{color:var(--muted);font-size:13px}td small{display:block;margin-top:4px;overflow-wrap:anywhere}
+.badge,.status{display:inline-block;background:#e9eff3;padding:4px 10px;border-radius:6px;font-size:13px;white-space:nowrap}
+[data-state="需处理"],.bad{color:#b32917;background:#fff0ed}[data-state="检查正常"],.good{color:#00665a;background:#def5ef}[data-state="待核实"],.warn{color:#88500a;background:#fff2db}
+.danger,[role=alert],.error{color:#b22e17}
+#ip-tabs{display:flex;gap:29px;border:0;margin-bottom:20px}#ip-tabs a{color:var(--muted);border-bottom:3px solid transparent;padding:7px 0}#ip-tabs a[aria-current=true]{border-color:var(--teal);color:var(--teal)}
+#ipam{--line:#c7d9e1;--text:#526e80}
+#ipam .ip-panel,#ipam dialog,#ipam .ip-node,#ipam .ip-note,#ipam .ip-empty,#ipam .ip-table,#ipam .ip-tag{background:white;color:var(--ink);border-color:var(--line)}
+#ipam :is(input,select,textarea,button,.ip-link){background:white;color:var(--ink)}
+#ipam button.primary{background:var(--teal);border-color:var(--teal);color:white}
+#ipam .ip-note.error,#ipam button.danger{color:#aa2718;background:#ffefec}
+#ipam .ip-note.warn{color:#935310;background:#fff6e4}
+#ipam .ip-actions{margin-bottom:12px}
+#ipam .ip-heading+div.ip-tools:has(#ip-change):not(:has(#ip-legacy)){display:none}
+#ipam .ip-heading h2{font-size:20px}
+@media(max-width:850px){nav{gap:12px;font-size:14px}nav .brand{width:100%;padding-bottom:0}nav a,nav summary{padding:5px 0 9px}.page-title{padding:14px 0}.template-row{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.sheet :is(table,tbody,tr,td){display:block}.sheet thead{display:none}.sheet tr{border-bottom:1px solid var(--line);padding:10px}.sheet td{padding:5px;border:0}.portline{min-width:0;grid-template-columns:1fr 1fr}.portline label{grid-column:1/-1}.portline span:before{display:block;font-size:12px;color:var(--muted);content:"规划 IP"}.portline span:last-child:before{content:"实际 IP"}nav .spacer{display:none}.card{padding:14px}nav{gap:9px;font-size:13px}.page-title .plain{white-space:normal;text-align:left;overflow-wrap:anywhere}.fields{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+
+#ip-tabs{width:100%;min-height:0;gap:24px}
+#ip-tabs a:hover{text-decoration:none}
+#ipam th,.observation th{background:#e3edf2;color:#38596e}
+#ipam dialog .ip-foot{background:white}
+#ipam summary,#ipam .ip-node a,#ipam #ip-success,#ipam .ip-result summary b,#ipam .ip-flat{color:var(--teal)}
+#ipam .ip-key{color:var(--ink)}
+#ipam .ip-grid button{color:white}
+#ipam .ip-grid button.selected{outline:3px solid var(--teal)}
+#ipam .ip-grid button:hover{outline-color:#009e90}
+#ipam .ip-grid button.fixed{background:#27588d}
+#ipam .ip-grid button.free{background:#e5edf2;color:#29475c}
+#ipam .ip-grid button.dhcp{background:#145151}
+#ipam .ip-grid button.gateway{background:#463c69}
+#ipam .ip-grid button.reserved{background:#573f25}
+#ipam .ip-grid button.observed{background:#633848}
+#ipam .ip-grid button.edge{background:#344257}
+#ipam .located,.advice{background:#e0f5f1;color:#005e55}
+.advice{padding:14px;border-radius:8px}
+.count{font-size:24px;font-weight:600}
+pre{overflow:auto;max-width:100%}
+#study :is(input,select,button){background:white;color:var(--ink);border-color:#b9ced8}
+#study button.primary{background:var(--teal);color:white}
+#study .bar>label,#study h3,#study summary,#study figcaption,#quality,#time,#status{color:var(--muted)}
+#study pre{color:white}
+#study #mode-label{background:#183549;color:white}
+#study .bar{overflow:visible}
+@media(max-width:650px){#ipam .sheet td[data-label]::before{content:attr(data-label);margin-right:10px;color:var(--muted)}}
+
+
+#ipam #ip-policy{margin:10px 0}
+#ipam #ip-scope,#ipam #ip-template{border-top:1px solid var(--line);padding-block:6px}
+#ipam #ip-scope{margin-bottom:14px}
+#ipam .ip-panel .sheet{margin-top:12px}
+#ipam .ip-heading{border:none}
+#ipam #ip-results{scroll-margin:16px}
+#notice:not(:empty){margin-bottom:18px}
+.count[data-count="需处理"]{color:#bb321a}
+.count[data-count="待核实"]{color:#985606}
+.count[data-count="本场设备"]{color:var(--ink)}
+#field .card .badge{margin-bottom:10px}

@@ -20,6 +20,7 @@ import (
 // A local launch profile authorizes concrete jobs. HTTP cannot supply paths,
 // process arguments, source addresses, or a database name.
 type Profile struct {
+	Purpose   string   `json:"purpose,omitempty"`
 	Trial     string   `json:"trial_id"`
 	Agent     string   `json:"agent_a"`
 	Media     string   `json:"agent_b"`
@@ -71,6 +72,16 @@ func (b *Workbench) Configure(file string, selected func(string) bool, check fun
 			}
 			j.B = &c
 		}
+		if p.Purpose == "" {
+			p.Purpose = "research"
+		}
+		if p.Purpose != "field" && p.Purpose != "research" || p.Purpose == "field" && (j.A == nil && j.B == nil || j.A != nil && j.A.Mode != "LIVE" || j.B != nil && j.B.Mode != "LIVE") {
+			return errors.New("invalid task purpose")
+		}
+		j.profile.Purpose = p.Purpose
+		if j.A != nil {
+			j.A.Purpose = p.Purpose
+		}
 		b.jobs[p.Trial] = j
 	}
 	return nil
@@ -85,7 +96,7 @@ func (b *Workbench) tasks(w http.ResponseWriter, r *http.Request) {
 	defer b.mu.Unlock()
 	items := []map[string]any{}
 	for _, j := range b.jobs {
-		item := map[string]any{"trial_id": j.ID, "phase": j.Phase, "agent_a": j.A != nil, "agent_b": j.B != nil}
+		item := map[string]any{"purpose": j.profile.Purpose, "trial_id": j.ID, "phase": j.Phase, "agent_a": j.A != nil, "agent_b": j.B != nil}
 		if j.agent != nil {
 			item["agent"] = j.agent.Status()
 		}
@@ -99,7 +110,7 @@ func (b *Workbench) tasks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"items": items})
 }
 
-func (b *Workbench) trials(w http.ResponseWriter, r *http.Request) {
+func (b *Workbench) trials(w http.ResponseWriter, r *http.Request, audit func(string, string, string, string, uint64)) {
 	if r.Method != "POST" {
 		evidence(w, r)
 		return
@@ -140,8 +151,9 @@ func (b *Workbench) trials(w http.ResponseWriter, r *http.Request) {
 			j.Phase = "ready"
 		}
 	case "start":
-		if j.Phase == "running" {
-			break
+		if j.Phase == "running" || j.A != nil && j.A.Mode == "LIVE" && !time.Now().Before(j.A.Expires) || j.B != nil && j.B.Mode == "LIVE" && !time.Now().Before(j.B.Until) {
+			planningError(w, 409, "任务正在运行或采集授权已过期")
+			return
 		}
 		if j.Phase != "ready" || j.A == nil && j.B == nil {
 			http.Error(w, "not ready", 409)
@@ -212,6 +224,7 @@ func (b *Workbench) trials(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	audit("", "采集任务", j.ID+" · "+action+" · "+j.Phase, "", 0)
 	writeJSON(w, 200, j)
 }
 func (b *Workbench) ingest(j *job) error {
@@ -273,7 +286,7 @@ func (b *Workbench) agents() []collector.Status {
 	if c == nil {
 		return result
 	}
-	st := collector.Status{ID: c.Collector, Trial: c.Trial, Session: c.Session, Graph: c.Graph, Mode: c.Mode, Phase: phase}
+	st := collector.Status{Purpose: j.profile.Purpose, Until: c.Until, ID: c.Collector, Trial: c.Trial, Session: c.Session, Graph: c.Graph, Mode: c.Mode, Phase: phase}
 	var bundle media.Bundle
 	raw, err := os.ReadFile(filepath.Join(c.Dir(), "media.json"))
 	sealed := err == nil && json.Unmarshal(raw, &bundle) == nil && bundle.Trial == c.Trial && bundle.Collector == c.Collector
@@ -315,6 +328,8 @@ func (b *Workbench) agents() []collector.Status {
 			if err == nil && json.Unmarshal(raw, &progress) == nil && !progress.UTC.IsZero() {
 				state.Latest.Status = "valid"
 				state.LastValid = &progress.UTC
+				state.Latest.Observed = progress.UTC
+				state.Interval = 2
 				if progress.UTC.After(st.Heartbeat) {
 					st.Heartbeat = progress.UTC
 				}

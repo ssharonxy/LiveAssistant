@@ -34,6 +34,7 @@ type Server struct {
 	Token           string
 	Static          http.Handler
 	Logger          *slog.Logger
+	logMu           sync.Mutex
 	clientsMu       sync.Mutex
 	clients         map[*websocket.Conn]chan any
 	stateMu         sync.RWMutex
@@ -95,11 +96,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/diagnoses", bench.diagnoses)
 	mux.HandleFunc("/api/v1/diagnoses/", bench.diagnoses)
 	mux.HandleFunc("/api/v1/tasks", bench.tasks)
-	mux.HandleFunc("/api/v1/trials", bench.trials)
-	mux.HandleFunc("/api/v1/trials/", bench.trials)
+	trials := func(w http.ResponseWriter, r *http.Request) { bench.trials(w, r, s.audit) }
+	mux.HandleFunc("/api/v1/trials", trials)
+	mux.HandleFunc("/api/v1/trials/", trials)
 	for _, p := range []string{"agents", "agents/", "devices", "devices/", "network/metrics", "network/bindings", "encoder/status", "resources", "topology"} {
 		mux.HandleFunc("/api/v1/"+p, s.status)
 	}
+	mux.HandleFunc("/api/v1/records", s.records)
+	mux.HandleFunc("/api/v1/field/", s.field)
 	mux.HandleFunc("/api/v1/session", s.session)
 	mux.HandleFunc("/api/v1/activities", s.activities)
 	mux.HandleFunc("/api/v1/ipam/", s.planning)
@@ -186,7 +190,19 @@ func (s *Server) interfaces(w http.ResponseWriter, r *http.Request) {
 	for i := range items {
 		items[i].Selected = s.Selected(items[i].ID)
 	}
-	writeJSON(w, 200, map[string]any{"success": true, "data": items})
+	s.stateMu.RLock()
+	mode := "specified"
+	if len(s.selected) == 0 {
+		mode = "all"
+	}
+	s.stateMu.RUnlock()
+	var allowed []string
+	for addr, ok := range s.Allowed {
+		if ok {
+			allowed = append(allowed, addr)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"success": true, "data": items, "selection_mode": mode, "allowed": allowed, "authorized_until": s.AuthorizedUntil})
 }
 
 func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
@@ -208,10 +224,18 @@ func (s *Server) selection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		Mode         string   `json:"mode"`
 		InterfaceIDs []string `json:"interface_ids"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
 		http.Error(w, "invalid JSON", 400)
+		return
+	}
+	if req.Mode == "" && len(req.InterfaceIDs) > 0 {
+		req.Mode = "specified"
+	}
+	if req.Mode != "specified" && req.Mode != "all" || req.Mode == "specified" && len(req.InterfaceIDs) == 0 || req.Mode == "all" && (req.InterfaceIDs == nil || len(req.InterfaceIDs) != 0) {
+		planningError(w, 400, "请选择全部接口或至少指定一个接口")
 		return
 	}
 	available, err := s.Interfaces.GetInterfaces()
@@ -245,6 +269,7 @@ func (s *Server) selection(w http.ResponseWriter, r *http.Request) {
 	s.selected = seen
 	s.last = network.Snapshot{}
 	s.stateMu.Unlock()
+	s.audit("", "监测范围", req.Mode+" "+strings.Join(req.InterfaceIDs, ","), "", 0)
 	writeJSON(w, 200, map[string]any{"success": true, "interface_ids": req.InterfaceIDs})
 }
 
@@ -321,6 +346,7 @@ func (s *Server) connectivity(w http.ResponseWriter, r *http.Request) {
 		result["tcp_connect_ms"] = float64(elapsed) / float64(time.Millisecond)
 		_ = conn.Close()
 	}
+	s.audit("", "授权检测", fmt.Sprintf("%s · %s · TCP 连接成功 %t", req.InterfaceID, req.Address, err == nil), "", 0)
 	writeJSON(w, 200, map[string]any{"success": err == nil, "data": result})
 }
 

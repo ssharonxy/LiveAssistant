@@ -1,16 +1,17 @@
 // Shared read-only panels. Use text nodes for all device and archive data.
 (() => {
   const el = id => document.getElementById(id);
-  const view = document.querySelector('.observation').dataset.view;
+
   const labels = {valid:'有效', invalid:'采集错误', stale:'已过期', unavailable:'不可用', unknown:'未核实',
     starting:'等待开始', ready:'就绪', running:'采集中', degraded:'部分缺测', sealed:'已封存', failed:'记录失败'};
-  const modes = {MOCK:'模拟数据 MOCK', LIVE:'现场记录 LIVE', REPLAY:'归档回放 REPLAY'};
+  const modes = {MOCK:'模拟数据 MOCK', LIVE:'归档 · 原现场记录 LIVE', REPLAY:'归档回放 REPLAY'};
   async function get(path, signal) {
     const r = await window.agentRequest(path, {signal});
     if (!r.ok) {
       throw new Error(({503:'证据服务不可用', 504:'证据查询超时', 413:'请缩小时间窗口'})[r.status] || 'HTTP ' + r.status);
     }
-    return r.json();
+    if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error('请核对证据服务和 Agent 端口');
+    return r.json().catch(()=>{throw Error('证据接口响应无效')});
   }
   function node(tag, text, style) {
     const n = document.createElement(tag);
@@ -29,59 +30,11 @@
     wrap.append(t);
     target.replaceChildren(wrap);
   }
-  const time = utc => utc && !utc.startsWith('0001') ? new Date(utc).toLocaleTimeString() : '—';
-  const metricNames = {tx_bps:'发送速率',rx_bps:'接收速率',tx_bytes:'发送字节',rx_bytes:'接收字节',
-    cpu_busy_pct:'整机 CPU',agent_cpu_pct:'采集进程 CPU',disk_free_bytes:'磁盘可用',interface_up:'接口启用',
-    probe_rtt_ms:'探测 RTT',probe_loss_pct:'探测丢包',outputActive:'发送中',send_bps:'编码发送速率'};
-  function metrics(s) {
-    const box = node('div','');
-    for (const [k,u] of Object.entries(s.units)) {
-      const r = s.latest, v = r.values[k], status = r.missing?.[k] || r.validity;
-      const text = typeof v === 'number' ? (Number.isInteger(v) && !Number.isSafeInteger(v) ? '请查原始计数' : v.toLocaleString() + ' ' + u) : String(v);
-      box.append(node('span',(metricNames[k] || k) + ' ' + (v == null ? labels[status] : text), 'value' + (v == null ? ' partial' : '')));
-    }
-    return box;
-  }
-  async function refresh() {
-    const badge = el('source-mode'), info = el('agent-info'), target = el('live-rows');
-    try {
-      const agents = (await get('agents',AbortSignal.timeout(4000))).data;
-      const agent=agents[0];
-      badge.dataset.mode = agent?.mode || '';
-      badge.textContent = agent ? modes[agent.mode] : '未开始记录';
-      if (!agent) {
-        target.replaceChildren();
-        info.textContent = '当前仅启用本机网络管理。使用 -record 加载试验配置后可查看采集任务。';
-        return;
-      }
-      info.textContent = agents.map(agent=>[agent.collector_id,agent.session_id + ' / ' + agent.trial_id,labels[agent.phase]||agent.phase,
-        '心跳 ' + time(agent.heartbeat),'路径 ' + agent.graph_rev].join('　·　')).join('　/　');
-      if (view === 'topology') {
-        const kinds = {audio:'音频', video:'视频', management:'管理网', network:'网络'};
-        if (!agent.edges?.length) target.textContent = '本轮没有登记连接。';
-        else table(target,['来源','去向','链路类型','核验状态'],agent.edges.map(edge =>
-          [edge.from,edge.to,kinds[edge.kind],edge.verified ? '已核实' : '待核实']));
-        return;
-      }
-      const sources = agents.flatMap(a=>a.sources).filter(s => view === 'network' ? s.point_id === 'N1' : view === 'monitor' || s.point_id !== 'HOST');
-      if (!sources.length) { target.textContent = '本次任务没有配置相关观测点。'; return; }
-      table(target,['点位 / 来源','适配器与边界','状态','最后有效','采样 / 失败 / 漏采','观测值'],sources.map(s => {
-        const r = s.latest;
-        const status = r.validity === 'valid' && Object.keys(r.missing || {}).length ? 'degraded' : r.validity;
-        return [s.point_id + ' · ' + s.source_id,[s.adapter,s.interface,s.boundary].filter(Boolean).join(' / '),
-          node('span',r.binding === 'route_unverified' ? '出口未核实' : labels[status],status === 'valid' ? 'valid':'partial'),
-          time(s.last_valid),[s.samples,s.failed_samples,s.missed_intervals].join(' / '),metrics(s)];
-      }));
-    } catch {
-      badge.textContent = '无法连接 Agent';
-      info.textContent = '未取得当前采集状态，正在重试。';
-      target.replaceChildren();
-    } finally { setTimeout(refresh, 2000); }
-  }
-  refresh();
-  if (view !== 'monitor') return;
+  const link=new URLSearchParams(location.search);
+  for(const k of ['start','end'])if(link.has(k+'_s'))el(k).value=link.get(k+'_s');
   const trial = el('trial'), status = el('evidence-status'), rows = el('evidence-rows'), more = el('more');
   let request, cursor;
+  window.addEventListener('pagehide',()=>request?.abort());
   function reset() {
     el("open-analysis").href="assistant.html";
     request?.abort();
@@ -103,6 +56,7 @@
         for (const t of data.items) trial.add(new Option([modes[t.mode],t.session_id,t.trial_id].join(' · '),t.trial_id));
         next = data.next_cursor;
       } while (next != null);
+      if(link.has('trial_id'))trial.value=link.get('trial_id');
       if (trial.value) query(); else status.textContent = '索引中暂无试验。';
     } catch (e) { showError(e); }
   }

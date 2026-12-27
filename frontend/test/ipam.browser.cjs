@@ -31,10 +31,11 @@ test('guided planning, activity isolation, history, export and concurrent edits'
   await page.goto(url);await wait('mode');
   const create=async name=>{
     if(await page.locator('#ip-create').count())await click('create');
-    else {await click('choose');await click('create-inside')}
+    else {await page.click('#activity-menu');await click('create-inside')}
     await field('name',name);await click('submit');await page.waitForSelector('#ip-dialog',{state:'hidden'});
   };
   const save=async id=>{await click(id);await click('submit');await page.waitForSelector('#ip-dialog',{state:'hidden'});};
+  await click('mode');await click('division');
   await click('example');await wait('success');
   assert.equal(await page.locator('#ip-save-result').count(),0);
   await click('backform');await create('年度发布会（上午场）');
@@ -48,7 +49,7 @@ test('guided planning, activity isolation, history, export and concurrent edits'
   await click('generate');await wait('success');
   assert.match(await page.innerText('#ip-result'),/144/);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'ip-success');
-  await click('mode');await click('mode');await wait('success');
+  await wait('success');
   await save('save-result');
   await click('publish');await field('author','tester');await field('reason','初始版本');await click('submit');
   await wait('csv');
@@ -65,19 +66,20 @@ test('guided planning, activity isolation, history, export and concurrent edits'
   await page.check('[data-key="ENC01:MGMT"]');await click('generate');await wait('nextip');
   assert.match(await page.innerText('#ip-result'),/192.168.10.8/);
   await click('nextip');await page.waitForFunction(()=>document.querySelector('#ip-result').innerText.includes('192.168.10.9'));
-  await click('adjust');await wait('cells');await click('mode');await save('save');
-  await click('topolink');await page.click('.ip-ports a');await wait('located');
+  await click('adjust');await wait('cells');await save('save');
+  await click('publish');await field('author','tester');await field('reason','确认后查看');await click('submit');await wait('csv');
+  await click('topolink');await page.click('.ip-ports a');await wait('mode');await click('mode');await click('division');await wait('located');
   assert.match(await page.innerText('#ip-located'),/192.168.10.9/);
   await click('editform');assert.equal(await page.inputValue('#ip-static2'),'8');
-  await click('change');await page.locator('#ip-choices label').filter({hasText:'上午场'}).click();await click('submit');
+  await page.click('#activity-menu');await page.locator('#ip-choices label').filter({hasText:'上午场'}).click();await click('submit');
   await wait('editform');await click('editform');assert.equal(await page.inputValue('#ip-static2'),'4');
   await page.setViewportSize({width:375,height:850});
   assert.equal(await page.evaluate(()=>document.body.scrollWidth),375);
   await page.setViewportSize({width:1200,height:900});
   const other=await page.context().newPage();
-  await other.goto(page.url());await other.click('#ip-editform');
+  await other.goto(page.url());await other.click('#ip-mode');await other.click('#ip-division');await other.click('#ip-editform');
   await fill('static2','6');await click('approved');
-  await click('change');await page.locator('#ip-choices label').filter({hasText:'下午场'}).click();await click('submit');
+  await page.click('#activity-menu');await page.locator('#ip-choices label').filter({hasText:'下午场'}).click();await click('submit');
   await wait('discard');await click('cancel');assert.equal(await page.inputValue('#ip-static2'),'6');
   await save('save');
   await other.fill('#ip-static2','7');await other.click('#ip-approved');await other.click('#ip-generate');
@@ -86,13 +88,13 @@ test('guided planning, activity isolation, history, export and concurrent edits'
   await click('history');await click('v2');await click('restore');await save('save');
   await click('editform');assert.equal(await page.inputValue('#ip-static2'),'4');
   await fill('static2','5');await click('approved');
-  await click('change');await page.locator('#ip-choices label').filter({hasText:'下午场'}).click();await click('submit');
+  await page.click('#activity-menu');await page.locator('#ip-choices label').filter({hasText:'下午场'}).click();await click('submit');
   await wait('discard');await click('submit');await page.waitForFunction(()=>document.querySelector('#ip-title').innerText.includes('保存草案'));
   await click('submit');await page.waitForFunction(()=>document.querySelector('#ip-choose').innerText.includes('下午场'));
   await page.goto(origin+'/index.html');
-  await page.waitForSelector('#activity-home select');
-  assert.match(await page.locator('#activity-home option:checked').innerText(),/下午场/);
-  await page.click('#activity-home a');await wait('editform');await click('editform');
+  await page.waitForSelector('#field .grid');
+  assert.match(await page.innerText('#activity-menu'),/下午场/);
+  await page.goto(url);await wait('mode');await click('mode');await click('division');await wait('editform');await click('editform');
   assert.equal(await page.inputValue('#ip-static2'),'8');
   assert.deepEqual(errors,[]);
 });

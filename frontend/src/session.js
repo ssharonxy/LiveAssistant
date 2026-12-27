@@ -34,3 +34,14 @@
     return response;
   };
 })();
+
+window.agentJSON=async(path,body,method='POST',signal=AbortSignal.timeout(10000))=>{
+  const r=await agentRequest(path,{method:body?method:'GET',signal,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const json=r.headers.get('Content-Type')?.split(';')[0]==='application/json';
+  const data=json?await r.json().catch(()=>null):null;
+  if(!r.ok||!data||typeof data!=='object'){
+    const error=Error(data?.error||`接口响应无效（HTTP ${r.status}），请检查 Agent 版本和端口后重试。`);
+    error.status=r.status;throw error;
+  }
+  return data;
+};

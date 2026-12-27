@@ -10,8 +10,9 @@ import (
 )
 
 type Reading struct {
-	RouteInterface string         `json:"route_interface,omitempty"`
-	Values         map[string]any `json:"values"`
+	ApplicationInterface string         `json:"application_interface,omitempty"`
+	RouteInterface       string         `json:"route_interface,omitempty"`
+	Values               map[string]any `json:"values"`
 	// A missing metric can fail independently of the rest of the sample.
 	Missing  map[string]string `json:"missing,omitempty"`
 	Status   string            `json:"validity"`
@@ -88,12 +89,19 @@ func (a *snapshot) Poll(ctx context.Context) Reading {
 	}
 	defer f.Close()
 	var sample struct {
-		Source string         `json:"source_id"`
-		At     time.Time      `json:"observed_at"`
-		Values map[string]any `json:"values"`
+		ApplicationInterface string         `json:"application_interface,omitempty"`
+		Source               string         `json:"source_id"`
+		At                   time.Time      `json:"observed_at"`
+		Values               map[string]any `json:"values"`
 	}
 	if decode(io.LimitReader(f, 1<<20), &sample) != nil || sample.Source != s.ID || sample.At.IsZero() || sample.At.After(time.Now()) {
 		return failure("invalid")
+	}
+	if sample.ApplicationInterface != "" {
+		if !identifier.MatchString(sample.ApplicationInterface) || s.Point != "D1" {
+			return failure("invalid")
+		}
+		r.ApplicationInterface = sample.ApplicationInterface
 	}
 	r.Observed = sample.At
 	if time.Since(sample.At) > time.Duration(s.Interval*3)*time.Second {

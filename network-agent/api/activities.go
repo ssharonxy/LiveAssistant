@@ -44,6 +44,7 @@ func (s *Server) activities(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		planningError(w, 503, "活动保存失败，请检查存储权限")
 	default:
+		s.audit(a.ID, "活动管理", a.Name, "", 0)
 		writeJSON(w, 200, a)
 	}
 }

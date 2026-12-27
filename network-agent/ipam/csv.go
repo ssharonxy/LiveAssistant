@@ -141,3 +141,35 @@ func MergeCSV(plan Plan, data string) (Plan, Report) {
 	}
 	return next, r
 }
+
+func Configuration(v *Version, devices []Device) (string, error) {
+	var b strings.Builder
+	b.WriteString("\ufeff")
+	w := csv.NewWriter(&b)
+	w.UseCRLF = true
+	w.Write([]string{"活动", "活动编号", "版本", "设备编号", "设备", "网口", "用途", "地址方式", "规划 IP", "掩码", "网关", "实际 IP", "核对时间", "来源"})
+	nets := map[string]Subnet{}
+	for _, s := range v.Plan.Subnets {
+		nets[s.ID] = s
+	}
+	byID := map[string]Device{}
+	for _, d := range devices {
+		byID[d.ID] = d
+	}
+	ports := PortIndex(devices)
+	for _, p := range v.Plan.Ports {
+		d, j, s := byID[p.Device], ports[p.Key()], nets[p.Subnet]
+		mask := ""
+		if n, e := block(s.CIDR); e == nil {
+			mask = address((1 << 32) - n.size())
+		}
+		mode := map[string]string{"static": "静态", "dhcp": "DHCP 自动获取", "gateway": "网关", "none": "无 IP"}[p.Mode]
+		use := j.Use
+		if use == "" {
+			use = d.Use
+		}
+		w.Write([]string{v.Activity.Name, v.Activity.ID, strconv.FormatUint(v.Revision, 10), p.Device, p.Name, p.ID, use, mode, p.IP, mask, s.Gateway, j.Observed, j.At, j.Source})
+	}
+	w.Flush()
+	return b.String(), w.Error()
+}

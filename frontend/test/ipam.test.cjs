@@ -14,7 +14,7 @@ const plan = () => Response.json({revision:0, report:{issues:[],statistics:[],va
 
 // Only the initial load and retry controls are needed for these requests.
 async function openPlanner(fetch, view='devices') {
-  const elements = {live:{dataset:{view},nextElementSibling:{}}};
+  const elements = {inventory:{dataset:{view}}};
   const document = {
     querySelectorAll:()=>[],
     getElementById:id=>['activity-home','ip-address','ip-located'].includes(id)?null:elements[id]??={

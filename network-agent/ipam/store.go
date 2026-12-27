@@ -20,6 +20,7 @@ var ErrInvalid = errors.New("请先解决台账中的错误")
 var ErrLarge = errors.New("台账超过容量限制，请导出备份并分开管理")
 
 type Version struct {
+	Devices  []Device  `json:"devices,omitempty"`
 	Activity *Activity `json:"activity,omitempty"`
 	Form     *Division `json:"form,omitempty"`
 	Revision uint64    `json:"revision"`
@@ -30,9 +31,11 @@ type Version struct {
 }
 
 type State struct {
-	Revision uint64    `json:"revision"`
-	Draft    *Version  `json:"draft,omitempty"`
-	History  []Version `json:"history"`
+	Field     Relations `json:"field"`
+	Inventory []Device  `json:"inventory"`
+	Revision  uint64    `json:"revision"`
+	Draft     *Version  `json:"draft,omitempty"`
+	History   []Version `json:"history"`
 }
 
 func (s State) Current() *Version {
@@ -118,8 +121,13 @@ func (s *Store) read() (State, error) {
 		}
 		last = v.Revision
 	}
-	if db.Revision != last || last == 0 {
+	if db.Revision < last || db.Revision == 0 || db.Inventory == nil && db.Revision != last {
 		return db, ErrInvalid
+	}
+	if db.Inventory != nil {
+		if checkDevices(db.Inventory) != nil || db.Field.checkRefs(PortIndex(db.Inventory)) != nil {
+			return db, ErrInvalid
+		}
 	}
 	return db, nil
 }
@@ -128,7 +136,23 @@ func (s *Store) Read() (State, error) {
 	defer s.mu.Unlock()
 	return s.read()
 }
-func (s *Store) write(db State) error { return writeJSONFile(s.Path, db) }
+func (s *Store) write(db State) error {
+	if s.activity != nil {
+		if _, err := os.Stat(s.Path + ".bak"); err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+			if old, e := os.ReadFile(s.Path); e == nil {
+				if e = writeJSONFile(s.Path+".bak", json.RawMessage(old)); e != nil {
+					return e
+				}
+			} else if !errors.Is(e, os.ErrNotExist) {
+				return e
+			}
+		}
+	}
+	return writeJSONFile(s.Path, db)
+}
 func writeJSONFile(path string, db any) error {
 	data, err := json.Marshal(db)
 	if err != nil {
@@ -189,63 +213,95 @@ func (s *Store) Update(base uint64, draft *Plan, author, reason string) (State, 
 	return s.UpdateForm(base, draft, nil, author, reason)
 }
 func (s *Store) UpdateForm(base uint64, draft *Plan, form *Division, author, reason string) (State, Report, error) {
+	return s.UpdateDevices(base, draft, form, nil, author, reason)
+}
+func (s *Store) edit(base uint64, apply func(*State) error) (State, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var empty State
-	var r Report
+
 	if err := os.MkdirAll(filepath.Dir(s.Path), 0700); err != nil {
-		return empty, r, err
+		return empty, err
 	}
 	unlock, err := lock(s.Path + ".lock")
 	if err != nil {
-		return empty, r, err
+		return empty, err
 	}
 	defer unlock()
 	db, err := s.read()
 	if err != nil {
-		return empty, r, err
+		return empty, err
 	}
 	if base != db.Revision {
-		return db, r, ErrConflict
+		return db, ErrConflict
 	}
-	if draft == nil && db.Draft == nil {
-		return db, r, ErrNoDraft
-	}
-	plan := db.Working()
-	if draft != nil {
-		plan = *draft
-	}
-	r = Validate(plan)
-	if plan.CheckShape() != nil || draft == nil && !r.Valid {
-		return db, r, ErrInvalid
-	}
-	if (draft == nil && (author == "" || reason == "")) || (author != "" && !textOK(author)) || (reason != "" && !textOK(reason)) {
-		r.fail("", "author", "BAD_METADATA", "确认版本须填写有效的操作员和变更说明")
-		return db, r, ErrInvalid
-	}
-	if draft != nil {
-		// Changing a locked assignment takes an explicit unlock in a separate save.
-		if !r.CheckLocks(db.Working(), plan) {
-			return db, r, ErrInvalid
-		}
-	}
-	data, err := json.Marshal(plan)
-	if err != nil || len(data) > MaxPlanBytes {
-		return db, r, ErrLarge
+	if err = apply(&db); err != nil {
+		return empty, err
 	}
 	db.Revision++
-	if draft == nil {
-		form = db.Draft.Form
-	}
-	if form != nil && !checkForm(plan, *form, &r) {
-		return empty, r, ErrInvalid
-	}
-	v := Version{Revision: db.Revision, At: time.Now().UTC(), Author: author, Reason: reason, Plan: plan, Activity: s.activity, Form: form}
-	if draft != nil {
-		db.Draft = &v
-	} else {
-		db.History = append(db.History, v)
-		db.Draft = nil
-	}
-	return db, r, s.write(db)
+	return db, s.write(db)
+}
+func (s *Store) UpdateDevices(base uint64, draft *Plan, form *Division, devices []Device, author, reason string) (State, Report, error) {
+	var r Report
+	state, err := s.edit(base, func(db *State) error {
+		if draft == nil && db.Draft == nil {
+			return ErrNoDraft
+		}
+		plan := db.Working()
+		if draft != nil {
+			plan = *draft
+		}
+		if draft == nil {
+			devices = db.Draft.Devices
+		} else if devices == nil && db.Draft != nil {
+			devices = db.Draft.Devices
+		}
+		plan = db.WithEvidence(plan)
+		r = Validate(plan)
+		if plan.CheckShape() != nil || draft == nil && !r.Valid {
+			return ErrInvalid
+		}
+		if (draft == nil && (author == "" || reason == "")) || (author != "" && !textOK(author)) || (reason != "" && !textOK(reason)) {
+			r.fail("", "author", "BAD_METADATA", "确认版本须填写有效的操作员和变更说明")
+			return ErrInvalid
+		}
+		if draft != nil {
+			// Changing a locked assignment takes an explicit unlock in a separate save.
+			if !r.CheckLocks(db.Working(), plan) {
+				return ErrInvalid
+			}
+		}
+		data, err := json.Marshal(plan)
+		if err != nil || len(data) > MaxPlanBytes {
+			return ErrLarge
+		}
+
+		if draft == nil {
+			form = db.Draft.Form
+		}
+		if form != nil && !checkForm(plan, *form, &r) {
+			return ErrInvalid
+		}
+		v := Version{Revision: db.Revision + 1, At: time.Now().UTC(), Author: author, Reason: reason, Plan: plan, Activity: s.activity, Form: form}
+		if devices != nil {
+			if e := checkDevices(devices); e != nil {
+				r.fail("", "devices", "INVALID_DEVICE", e.Error())
+				return ErrInvalid
+			}
+		}
+		v.Devices = mergeDevices(db.Devices(), devices, plan)
+		if draft != nil {
+			db.Draft = &v
+		} else {
+			if e := checkDevices(v.Devices); e != nil {
+				r.fail("", "devices", "INVALID_DEVICE", e.Error())
+				return ErrInvalid
+			}
+			db.Inventory = v.Devices
+			db.History = append(db.History, v)
+			db.Draft = nil
+		}
+		return nil
+	})
+	return state, r, err
 }

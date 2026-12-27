@@ -3,22 +3,22 @@
   const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
   const params=new URLSearchParams(location.search);
   const clock=el('clock'), trial=el('trial'), result=el('result');
-  const modes={MOCK:'模拟数据 MOCK',REPLAY:'归档回放 REPLAY'};
+  const modes={LIVE:'归档 · 原现场记录 LIVE',MOCK:'模拟数据 MOCK',REPLAY:'归档回放 REPLAY'};
   const states={normal:'窗口内未检出目标异常',no_transition:'未发现目标变化',interval:'观察到变化区间',
     unaligned:'缺少已核实的同段对应关系',conflict:'证据矛盾，需人工复核',missing_upstream:'上游证据不足',
     insufficient_evidence:'证据不足',not_measurable:'延时趋势不可测'};
-  let token, request, playback, run, data, playing=false, frame, previous, revision=0;
+  let request, playback, run, data, playing=false, frame, previous, revision=0;
   const players=[];
   async function api(path,signal,body,blob=false){
-    token ??= (await (await fetch('/api/v1/session',{signal})).json()).token;
-    const response=await fetch('/api/v1/'+path,{method:body?'POST':'GET',body:body&&JSON.stringify(body),signal,
-      headers:{'X-LiveAssistant-Token':token,'Content-Type':'application/json'}});
+    const response=await window.agentRequest(path,{method:body?'POST':'GET',body:body&&JSON.stringify(body),signal,
+      headers:{'Content-Type':'application/json'}});
     if(!response.ok){
-      if(response.status===401) token=null;
       throw Error(({400:'请检查问题、时间范围和预算',403:'授权已失效',404:'无此试验或预览',
         409:'摘要校验失败',429:'任务繁忙',503:'证据服务不可用'})[response.status]||'HTTP '+response.status);
     }
-    return blob?response.blob():response.json();
+    if(blob)return response.blob();
+    if(!response.headers.get('Content-Type')?.includes('application/json'))throw Error('请检查 Agent 版本和端口');
+    return response.json().catch(()=>{throw Error('科研接口响应无效')});
   }
   function clear(p){
     p.video.pause();

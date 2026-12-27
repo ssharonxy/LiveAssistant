@@ -29,6 +29,8 @@ type State struct {
 	Missed    int               `json:"missed_intervals"`
 }
 type Status struct {
+	Purpose   string    `json:"purpose,omitempty"`
+	Until     time.Time `json:"authorized_until"`
 	Edges     []Edge    `json:"edges,omitempty"`
 	QueuePeak int       `json:"peak_pending_samples"`
 	ID        string    `json:"collector_id"`
@@ -48,7 +50,7 @@ type Manager struct {
 }
 
 func New(c Config, selected func(string) bool) *Manager {
-	m := &Manager{cfg: c, status: Status{Edges: c.Edges, ID: c.ID, Session: c.Session, Trial: c.Trial, Graph: c.Graph, Mode: c.Mode, Phase: "ready"}}
+	m := &Manager{cfg: c, status: Status{Purpose: c.Purpose, Until: c.Expires, Edges: c.Edges, ID: c.ID, Session: c.Session, Trial: c.Trial, Graph: c.Graph, Mode: c.Mode, Phase: "ready"}}
 	src := append([]Source(nil), c.Sources...)
 	if c.Mode == "LIVE" {
 		src = append(src, Source{ID: "host", Kind: "resource", Boundary: "collector", Point: "HOST", File: c.Root, Verified: true, Interval: 5})

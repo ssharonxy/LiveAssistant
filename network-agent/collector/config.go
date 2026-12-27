@@ -23,6 +23,7 @@ type Edge struct {
 }
 
 type Config struct {
+	Purpose     string    `json:"purpose,omitempty"`
 	Edges       []Edge    `json:"edges,omitempty"`
 	Session     string    `json:"session_id"`
 	Trial       string    `json:"trial_id"`
@@ -87,6 +88,9 @@ func Load(path string) (Config, error) {
 func (c *Config) validate() error {
 	if !regexp.MustCompile(`^S[0-9]+$`).MatchString(c.Session) || !regexp.MustCompile(`^T[0-9]+$`).MatchString(c.Trial) || !identifier.MatchString(c.ID) || !identifier.MatchString(c.Graph) || !identifier.MatchString(c.Stream) || !filepath.IsAbs(c.Root) || len(c.Sources) == 0 || len(c.Sources) > 64 {
 		return errors.New("invalid trial, collector, path or sources")
+	}
+	if c.Purpose != "" && c.Purpose != "field" && c.Purpose != "research" || c.Purpose == "field" && c.Mode != "LIVE" {
+		return errors.New("invalid recording purpose")
 	}
 	if c.Mode != "MOCK" && c.Mode != "LIVE" {
 		return errors.New("recording mode must be MOCK or LIVE")

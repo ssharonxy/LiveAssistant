@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>归档证据｜LiveAssistant</title>
+<link rel="stylesheet" href="agent.css">
+<link rel="stylesheet" href="shell.css">
+<script defer src="session.js"></script>
+<script defer src="activities.js"></script>
+<script defer src="shell.js"></script>
+<script defer src="agent.js"></script>
+<body>
+<div id="shell"></div>
+<main class="content">
+<div id="notice" role="status"></div>
+<div class="toolbar"><a id="open-analysis" href="assistant.html">进入三路回放与诊断 →</a></div><section class="card observation" id="archive" data-view="archive">
+   <div class="agent-title"><h2>归档证据</h2><span class="muted">试验时间 · 秒</span></div>
+   <form id="window-form" class="toolbar">
+    <select id="trial" class="field" aria-label="选择试验"></select>
+    <label>起始 <input id="start" type="number" min="0" step="any" value="0" required class="field"></label>
+    <label>结束 <input id="end" type="number" min="0" step="any" value="60" required class="field"></label>
+    <button class="primary">查询</button><button type="button" id="reload">刷新清单</button>
+   </form>
+   <div class="muted" id="evidence-status" role="status"></div><div id="media-info" class="toolbar"></div><div id="evidence-rows"></div>
+   <button id="more" hidden>下一页</button></section>
+</main>
+</body></html>
