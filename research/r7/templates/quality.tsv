@@ -1,0 +1,1 @@
+trial_id	point_id	source_id	segment_id	expected_start_s	expected_end_s	valid_start_s	valid_end_s	gap_s	drops	duplicates	resample	clip_fraction	signal_lock	status	reason	independent_check_ref	sha256

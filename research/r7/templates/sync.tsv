@@ -1,0 +1,1 @@
+session_id	trial_id	point_id	collector_id	segment_id	clock_ref	sync_method	sync_domain	probe_utc	host_minus_ref_ms	uncertainty_ms	latency_ms	mono_ns	pts	time_base	content_s	arrival_s	usage	discontinuity	evidence_ref

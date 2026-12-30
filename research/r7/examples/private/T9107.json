@@ -1,0 +1,31 @@
+{
+  "version": "r7.1",
+  "session_id": "S901",
+  "trial_id": "T9107",
+  "planned": "A02",
+  "actual_action_ref": null,
+  "operator": null,
+  "reviewer": null,
+  "attempt_s": null,
+  "effective_s": null,
+  "restored_s": null,
+  "recovery_ref": null,
+  "protection": "not_applicable",
+  "protection_ref": null,
+  "impact": "yes",
+  "symptom_content_s": [
+    30,
+    40
+  ],
+  "stable_content_s": [
+    32,
+    37
+  ],
+  "root_cause": "A02",
+  "cause_ref": null,
+  "symptom_ref": null,
+  "adjudication": "pending",
+  "disagreement_ref": null,
+  "disposition": "triggered",
+  "reason": "scripted"
+}

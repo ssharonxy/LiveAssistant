@@ -1,0 +1,28 @@
+{
+  "version": "r7.1",
+  "session_id": "S901",
+  "trial_id": "T9107",
+  "mode": "MOCK",
+  "split": "development",
+  "disposition": "triggered",
+  "flags": [
+    "mock_only",
+    "route",
+    "field_origin",
+    "permission",
+    "alignment",
+    "synthetic_only",
+    "independent_review",
+    "cause_or_recovery",
+    "speech_reference",
+    "main_refs",
+    "A1_incomplete",
+    "A2_incomplete",
+    "A3_incomplete",
+    "P1_incomplete",
+    "P2_incomplete",
+    "P3_incomplete"
+  ],
+  "needs_manual_review": true,
+  "release_authorized": false
+}
