@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/liveassistant/network-agent/internal/diagnosis"
 	"io"
 	"net/http"
 	"os"
@@ -45,10 +46,10 @@ func TestDiagnosisReviewAndSealedPreview(t *testing.T) {
 	log := filepath.Join(dir, "reviews")
 	b := NewWorkbench(dir, log)
 	s.Workbench = b
-	old := evidenceClient
-	defer func() { b.Close(); evidenceClient = old }()
+
+	defer b.Close()
 	id := fmt.Sprintf("%x", sha256.Sum256([]byte("preview")))
-	evidenceClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+	b.client = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		body := `{"sha256":"digest","clips":[{"id":"` + id + `"}]}`
 		if strings.HasSuffix(r.URL.Path, "/assessment") {
 			if r.URL.Query().Get("kind") != "E1" || strings.Contains(r.URL.RawQuery, "question") {
@@ -59,12 +60,12 @@ func TestDiagnosisReviewAndSealedPreview(t *testing.T) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
 	w := call(s, "POST", "diagnoses", `{"trial_id":"T1","start_s":0,"end_s":60,"question":"人声缺失吗"}`)
-	var d diagnosis
+	var d diagnosis.Run
 	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &d) != nil {
 		t.Fatal(w)
 	}
 	path := "diagnoses/" + d.ID
-	b.wg.Wait()
+	b.diagnosis.Wait()
 	if r := call(s, "GET", path, ""); r.Code != 200 || !strings.Contains(r.Body.String(), "completed") {
 		t.Fatal(r)
 	}
@@ -90,9 +91,7 @@ func TestDiagnosisReviewAndSealedPreview(t *testing.T) {
 	if call(s, "GET", "media/"+strings.Repeat("0", 64)+"/clip?trial_id=T1", "").Code != 403 {
 		t.Fatal("unexpected media")
 	}
-	b.mu.Lock()
-	b.runs[d.ID].Created = time.Now().Add(-time.Hour)
-	b.mu.Unlock()
+	b.now = func() time.Time { return time.Now().Add(time.Hour) }
 	if call(s, "GET", path, "").Code != 404 {
 		t.Fatal("stale diagnosis")
 	}

@@ -9,24 +9,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/liveassistant/network-agent/internal/planning"
 	"github.com/liveassistant/network-agent/ipam"
 )
-
-type planRequest struct {
-	Studio   *ipam.StudioForm `json:"studio"`
-	Devices  []ipam.Device    `json:"devices"`
-	Keys     []string         `json:"port_keys"`
-	Form     *ipam.Division   `json:"form"`
-	Added    []ipam.Port      `json:"added_ports"`
-	Base     *uint64          `json:"base_revision"`
-	Plan     *ipam.Plan       `json:"plan"`
-	Action   string           `json:"action"`
-	Subnet   string           `json:"subnet_id"`
-	Division ipam.Division    `json:"division"`
-	Author   string           `json:"author"`
-	Reason   string           `json:"reason"`
-	CSV      *string          `json:"csv"`
-}
 
 func planningError(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]any{"error": msg})
@@ -98,7 +83,7 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		servePlan(w, r, path, db, local)
 		return
 	}
-	var in planRequest
+	var in planning.Request
 	data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
 	if e != nil {
 		planningError(w, 413, "请求过大")
@@ -130,18 +115,14 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		planningError(w, 400, "指定网口须使用 allocate_selected")
 		return
 	}
+	service := planning.Service{Local: s.planningAddresses}
 	if path == "confirm" || path == "draft" {
-		if in.Base == nil || (path == "draft") != (in.Plan != nil) || path == "confirm" && (in.Devices != nil || in.Studio != nil || in.Form != nil || in.Added != nil) {
-			planningError(w, 400, "请提供正确的草案和版本号")
-			return
-		}
-		local, err := s.planningAddresses()
-		if err != nil && path == "confirm" {
-			planningError(w, 503, "无法核实本机地址")
-			return
-		}
-		state, report, e := store.SavePlan(*in.Base, in.Plan, in.Form, in.Devices, in.Studio, in.Author, in.Reason, local)
+		state, report, e := service.Save(store, path == "confirm", in)
 		switch {
+		case errors.Is(e, planning.ErrInvalidRequest):
+			planningError(w, 400, e.Error())
+		case errors.Is(e, planning.ErrAddresses):
+			planningError(w, 503, e.Error())
 		case errors.Is(e, ipam.ErrConflict), errors.Is(e, ipam.ErrNoDraft):
 			planningError(w, 409, e.Error())
 		case errors.Is(e, ipam.ErrLarge):
@@ -156,93 +137,32 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if store == nil && (in.Base != nil || in.Plan == nil && in.Action != "get_network_interfaces") {
-		planningError(w, 400, "未选活动时仅可使用独立示例或查看网卡")
-		return
-	}
-	if in.Base != nil && *in.Base != db.Revision {
-		planningError(w, 409, ipam.ErrConflict.Error())
-		return
-	}
-	// The preview routes only accept data. They never update storage or contact devices.
-	plan := db.Working()
-	if in.Plan != nil {
-		plan = *in.Plan
-	}
-	if e := plan.CheckShape(); e != nil {
-		planningError(w, 400, e.Error())
-		return
-	}
-	var report ipam.Report
-	var local []string
-	if store != nil && path != "tools" {
-		local, err = s.planningAddresses()
-		if err != nil && (in.Action == "plan_devices" || in.Action == "allocate" || in.Action == "allocate_selected") {
-			planningError(w, 503, "无法核实本机地址")
+	if path == "tools" {
+		plan, err := in.Input(db, store != nil)
+		if err != nil {
+			if errors.Is(err, ipam.ErrConflict) {
+				planningError(w, 409, err.Error())
+			} else {
+				planningError(w, 400, err.Error())
+			}
 			return
 		}
-	}
-	switch path {
-	case "tools":
+
 		s.planningTool(w, plan, in, db.Revision)
 		return
-	case "import-preview":
-		if in.CSV != nil {
-			plan, report = ipam.MergeCSV(plan, *in.CSV)
-		} else if in.Plan != nil {
-			if len(plan.Subnets) == 0 && len(plan.Ports) == 0 {
-				planningError(w, 400, "导入的规划为空，请检查 JSON 文件")
-				return
-			}
-			report = db.Report(plan, local)
+	}
+	result, err := service.Preview(db, store != nil, path, in)
+	if err != nil {
+		if errors.Is(err, ipam.ErrConflict) {
+			planningError(w, 409, err.Error())
+		} else if errors.Is(err, planning.ErrAddresses) {
+			planningError(w, 503, err.Error())
 		} else {
-			planningError(w, 400, "请选择 CSV 或 JSON")
-			return
+			planningError(w, 400, err.Error())
 		}
-	case "preview":
-		switch in.Action {
-		case "", "validate":
-			report = db.Report(plan, local)
-		case "plan_devices":
-			if store == nil || in.Plan == nil || in.Base == nil || in.Subnet == "" || len(in.Keys) == 0 {
-				planningError(w, 400, "请选择活动、现场网段和网口，并核对修订号")
-				return
-			}
-			if len(plan.Subnets) == 1 && len(plan.Subnets[0].Static) == 0 {
-				planningError(w, 400, "请先确认静态授权区间")
-				return
-			}
-			plan, report = db.PlanDevices(plan, in.Devices, in.Subnet, in.Keys, local)
-		case "guided":
-			if in.Plan == nil || store != nil && in.Base == nil {
-				planningError(w, 400, "请提供完整规划和基础修订号")
-				return
-			}
-			plan, report = ipam.Guided(plan, in.Division, in.Added)
-		case "allocate_selected":
-			if in.Plan == nil || in.Base == nil || in.Subnet == "" || len(in.Keys) == 0 {
-				planningError(w, 400, "请提供完整规划、基础修订号、子网和勾选的网口")
-				return
-			}
-			plan, report = db.Allocate(plan, in.Subnet, in.Keys, local)
-		case "allocate":
-			plan, report = db.Allocate(plan, in.Subnet, nil, local)
-		case "split":
-			plan, report = ipam.Split(plan, in.Division)
-		default:
-			planningError(w, 400, "不支持的规划动作")
-			return
-		}
+		return
 	}
-	if report.OnlyPending() && (in.Action == "guided" || in.Action == "split" || in.CSV != nil) {
-		report = db.Report(plan, local)
-	}
-	if in.Base != nil {
-		if !report.CheckLocks(db.Working(), plan) && (in.Action == "guided" || in.Action == "allocate_selected") {
-			plan = *in.Plan
-		}
-	}
-	writeJSON(w, 200, map[string]any{"plan": plan, "report": report, "revision": db.Revision, "applicable": report.OnlyPending()})
+	writeJSON(w, 200, result)
 }
 func planResponse(w http.ResponseWriter, db ipam.State, report ipam.Report) {
 	response := map[string]any{"revision": db.Revision, "devices": db.Devices(), "draft": db.Draft, "current": db.Current(), "report": report}

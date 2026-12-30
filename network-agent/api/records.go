@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/liveassistant/network-agent/internal/field"
 	"io"
 	"net/http"
 	"os"
@@ -16,20 +17,6 @@ import (
 	"github.com/liveassistant/network-agent/ipam"
 )
 
-type record struct {
-	ID       string    `json:"id"`
-	At       time.Time `json:"at"`
-	Action   string    `json:"action"`
-	Program  string    `json:"program_id,omitempty"`
-	Version  uint64    `json:"version,omitempty"`
-	Revision uint64    `json:"revision,omitempty"`
-	Author   string    `json:"author,omitempty"`
-	Note     string    `json:"note,omitempty"`
-	Check    string    `json:"check_id,omitempty"`
-	Issue    string    `json:"issue_id,omitempty"`
-	Results  []finding `json:"results,omitempty"`
-}
-
 func (s *Server) logPath(id string) string {
 	// id comes only from ForActivity, or is empty for global settings.
 	if id == "" {
@@ -37,7 +24,7 @@ func (s *Server) logPath(id string) string {
 	}
 	return filepath.Join(filepath.Dir(s.IPAM.Path), "operations-"+id+".jsonl")
 }
-func (s *Server) appendRecord(id string, item *record) error {
+func (s *Server) appendRecord(id string, item *field.Record) error {
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
 	if item.At.IsZero() {
@@ -62,11 +49,11 @@ func (s *Server) appendRecord(id string, item *record) error {
 	return f.Sync()
 }
 func (s *Server) audit(id, action, note, author string, revision uint64) {
-	if err := s.appendRecord(id, &record{Action: action, Note: note, Author: author, Revision: revision}); err != nil {
+	if err := s.appendRecord(id, &field.Record{Action: action, Note: note, Author: author, Revision: revision}); err != nil {
 		s.Logger.Error("write operation record", "error", err)
 	}
 }
-func (s *Server) readRecords(id string, visit func(record)) error {
+func (s *Server) readRecords(id string, visit func(field.Record)) error {
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
 	f, e := os.Open(s.logPath(id))
@@ -80,7 +67,7 @@ func (s *Server) readRecords(id string, visit func(record)) error {
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(nil, 64<<20)
 	for scanner.Scan() {
-		var item record
+		var item field.Record
 		if e = json.Unmarshal(scanner.Bytes(), &item); e != nil {
 			return e
 		}
@@ -119,8 +106,8 @@ func (s *Server) records(w http.ResponseWriter, r *http.Request) {
 		planningError(w, 400, "时间无效")
 		return
 	}
-	items := []record{}
-	err = s.readRecords(id, func(x record) {
+	items := []field.Record{}
+	err = s.readRecords(id, func(x field.Record) {
 		if !strings.Contains(x.Action, q.Get("action")) || x.At.Before(from) || !to.IsZero() && x.At.After(to) {
 			return
 		}
@@ -132,7 +119,7 @@ func (s *Server) records(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	total := len(items)
-	rows := []record{}
+	rows := []field.Record{}
 	for i := total - offset - 1; i >= 0 && len(rows) < limit; i-- {
 		rows = append(rows, items[i])
 	}
@@ -175,7 +162,7 @@ func (s *Server) field(w http.ResponseWriter, r *http.Request) {
 		planningError(w, 405, "请求方式无效")
 		return
 	}
-	out := evaluate(db, program, s.fieldAgents(false), time.Now().UTC())
+	out := field.Evaluate(db, program, s.fieldAgents(false), time.Now().UTC())
 	var in checkInput
 	if !read {
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
@@ -193,14 +180,14 @@ func (s *Server) field(w http.ResponseWriter, r *http.Request) {
 		target = in.Check
 	}
 	found := false
-	err := s.readRecords(id, func(x record) {
+	err := s.readRecords(id, func(x field.Record) {
 		if x.Program != program || x.Action != "检查" && x.Action != "处理记录" {
 			return
 		}
 		if x.Action == "检查" {
 			if x.ID == target {
 				for _, f := range x.Results {
-					if path != "reviews" || x.Version == out.Version && f.ID == in.Issue && f.Status != good {
+					if path != "reviews" || x.Version == out.Version && f.ID == in.Issue && f.Status != field.Good {
 						found = true
 					}
 				}
@@ -231,31 +218,18 @@ func (s *Server) field(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !read {
-		x := record{Program: program, At: out.At, Revision: db.Revision, Version: out.Version}
+		x := field.Record{Program: program, At: out.At, Revision: db.Revision, Version: out.Version}
 		if path == "checks" {
-			wanted := map[string]bool{}
-			for _, k := range in.Keys {
-				wanted[k] = true
-			}
-			if in.Keys != nil && (len(wanted) == 0 || len(wanted) != len(in.Keys)) {
-				planningError(w, 400, "检查范围为空或重复")
-				return
-			}
-			seen := map[string]bool{}
-			counts := map[string]int{}
-			for _, f := range out.Findings {
-				if in.Keys == nil || wanted[f.Port] {
-					x.Results = append(x.Results, f)
-					seen[f.Port] = true
-					counts[f.Status]++
+			var err error
+			x, err = out.Check(program, in.Keys)
+			if err != nil {
+				code := 422
+				if errors.Is(err, field.ErrRange) {
+					code = 400
 				}
-			}
-			if len(x.Results) == 0 || in.Keys != nil && len(seen) != len(wanted) {
-				planningError(w, 422, "所选网口无适用检查项")
+				planningError(w, code, err.Error())
 				return
 			}
-			x.Action = "检查"
-			x.Note = fmt.Sprintf("%d 个网口，正常 %d 项，需处理 %d 项，待核实 %d 项", len(seen), counts[good], counts[trouble], counts[unknown])
 		} else {
 			if !found || strings.TrimSpace(in.Note) == "" || strings.TrimSpace(in.Author) == "" || len(in.Author) > 200 || len(in.Note) > 2400 {
 				planningError(w, 422, "请核对问题、操作员和处理说明")

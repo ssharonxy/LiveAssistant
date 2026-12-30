@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/liveassistant/network-agent/internal/monitor"
 	"io"
 	"log/slog"
 	"net"
@@ -37,14 +39,12 @@ type Server struct {
 	logMu           sync.Mutex
 	clientsMu       sync.Mutex
 	clients         map[*websocket.Conn]chan any
-	stateMu         sync.RWMutex
-	selectionMu     sync.Mutex
-	selected        map[string]bool
+	probeMu         sync.Mutex
+	Scope           *monitor.Scope
 	Collector       *collector.Manager
 	Allowed         map[string]bool
 	AuthorizedUntil time.Time
 	nextProbe       time.Time
-	last            network.Snapshot
 }
 
 func NewServer(interfaces network.InterfaceManager, routes network.RouteManager, access network.NetworkAccess, store storage.Store, static http.Handler, logger *slog.Logger) (*Server, error) {
@@ -71,21 +71,14 @@ func NewServer(interfaces network.InterfaceManager, routes network.RouteManager,
 	if err != nil {
 		return nil, err
 	}
-	selected := map[string]bool{}
-	for _, id := range settings.InterfaceIDs {
-		selected[id] = true
-	}
-	s.selected = selected
+	s.Scope = monitor.New(settings.InterfaceIDs)
 	s.Snapshot.Selected = s.Selected
 	return s, nil
 }
 
 func (s *Server) Selected(id string) bool {
-	s.stateMu.RLock()
-	defer s.stateMu.RUnlock()
-	return len(s.selected) == 0 || s.selected[id]
+	return s.Scope.Selected(id)
 }
-
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	bench := s.Workbench
@@ -187,15 +180,7 @@ func (s *Server) interfaces(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	for i := range items {
-		items[i].Selected = s.Selected(items[i].ID)
-	}
-	s.stateMu.RLock()
-	mode := "specified"
-	if len(s.selected) == 0 {
-		mode = "all"
-	}
-	s.stateMu.RUnlock()
+	mode := s.Scope.Mark(items)
 	var allowed []string
 	for addr, ok := range s.Allowed {
 		if ok {
@@ -223,19 +208,13 @@ func (s *Server) selection(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", 405)
 		return
 	}
-	var req struct {
-		Mode         string   `json:"mode"`
-		InterfaceIDs []string `json:"interface_ids"`
-	}
+	var req monitor.Selection
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
 		http.Error(w, "invalid JSON", 400)
 		return
 	}
-	if req.Mode == "" && len(req.InterfaceIDs) > 0 {
-		req.Mode = "specified"
-	}
-	if req.Mode != "specified" && req.Mode != "all" || req.Mode == "specified" && len(req.InterfaceIDs) == 0 || req.Mode == "all" && (req.InterfaceIDs == nil || len(req.InterfaceIDs) != 0) {
-		planningError(w, 400, "请选择全部接口或至少指定一个接口")
+	if err := req.Normalize(); err != nil {
+		planningError(w, 400, err.Error())
 		return
 	}
 	available, err := s.Interfaces.GetInterfaces()
@@ -243,32 +222,15 @@ func (s *Server) selection(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	valid := map[string]bool{}
-	for _, i := range available {
-		valid[i.ID] = true
-	}
-	seen := map[string]bool{}
-	for _, id := range req.InterfaceIDs {
-		if !valid[id] {
-			http.Error(w, "unknown interface: "+id, 400)
-			return
-		}
-		if seen[id] {
-			http.Error(w, "duplicate interface: "+id, 400)
-			return
-		}
-		seen[id] = true
-	}
-	s.selectionMu.Lock()
-	defer s.selectionMu.Unlock()
-	if err := s.Store.Save(storage.Settings{InterfaceIDs: req.InterfaceIDs}); err != nil {
+	err = s.Scope.Update(req, available, func(ids []string) error { return s.Store.Save(storage.Settings{InterfaceIDs: ids}) })
+	if errors.Is(err, monitor.ErrSave) {
 		serverError(w, err)
 		return
 	}
-	s.stateMu.Lock()
-	s.selected = seen
-	s.last = network.Snapshot{}
-	s.stateMu.Unlock()
+	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
 	s.audit("", "监测范围", req.Mode+" "+strings.Join(req.InterfaceIDs, ","), "", 0)
 	writeJSON(w, 200, map[string]any{"success": true, "interface_ids": req.InterfaceIDs})
 }
@@ -318,14 +280,14 @@ func (s *Server) connectivity(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "target or interface not authorized", 403)
 		return
 	}
-	s.stateMu.Lock()
+	s.probeMu.Lock()
 	if time.Now().Before(s.nextProbe) {
-		s.stateMu.Unlock()
+		s.probeMu.Unlock()
 		http.Error(w, "rate limited", 429)
 		return
 	}
 	s.nextProbe = time.Now().Add(time.Second)
-	s.stateMu.Unlock()
+	s.probeMu.Unlock()
 	timeout := 5 * time.Second
 	if req.TimeoutMS > 0 && req.TimeoutMS < 30000 {
 		timeout = time.Duration(req.TimeoutMS) * time.Millisecond
@@ -380,9 +342,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
-	s.stateMu.RLock()
-	last := s.last
-	s.stateMu.RUnlock()
+	last := s.Scope.Last()
 	send := func(msg any) error { c.SetWriteDeadline(time.Now().Add(2 * time.Second)); return c.WriteJSON(msg) }
 	if last.SnapshotID != "" && send(map[string]any{"type": "network.snapshot", "data": last}) != nil {
 		return
@@ -414,12 +374,6 @@ func (s *Server) Broadcast(event network.NetworkEvent) {
 			delete(s.clients, c)
 		}
 	}
-}
-
-func (s *Server) SetLast(snapshot network.Snapshot) {
-	s.stateMu.Lock()
-	defer s.stateMu.Unlock()
-	s.last = snapshot
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

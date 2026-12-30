@@ -5,12 +5,13 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/liveassistant/network-agent/internal/planning"
 	"github.com/liveassistant/network-agent/ipam"
 )
 
 // tools is an allow-list for a future model host. Dispatch only this function
 // from the host. Never hand a model the HTTP session or a free-form URL.
-func (s *Server) planningTool(w http.ResponseWriter, plan ipam.Plan, in planRequest, revision uint64) {
+func (s *Server) planningTool(w http.ResponseWriter, plan ipam.Plan, in planning.Request, revision uint64) {
 	var result any
 	switch in.Action {
 	case "get_network_interfaces":

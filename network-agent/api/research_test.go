@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/liveassistant/network-agent/internal/diagnosis"
 	"io"
 	"net/http"
 	"os"
@@ -16,20 +17,21 @@ import (
 )
 
 func TestResearchProtocol(t *testing.T) {
+	protocols := diagnosis.Catalog()
 	s := newTestServer(t)
 	b := NewWorkbench(t.TempDir(), "")
 	s.Workbench = b
-	old := evidenceClient
-	defer func() { b.Close(); evidenceClient = old }()
+
+	defer b.Close()
 	var changed, timeout bool
-	evidenceClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+	b.client = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		if timeout {
 			return nil, context.DeadlineExceeded
 		}
 		q := r.URL.Query()
 		body := `{"sha256":"digest","context_sha256":"v1"}`
 		if strings.HasSuffix(r.URL.Path, "/assessment") {
-			if q.Get("budget") != fmt.Sprint(protocols[q.Get("method")].budget) || q.Get("kind") != protocols[q.Get("method")].kind || q.Get("hide") != "A2" || q.Has("question") {
+			if q.Get("budget") != fmt.Sprint(protocols[q.Get("method")].Budget) || q.Get("kind") != protocols[q.Get("method")].Kind || q.Get("hide") != "A2" || q.Has("question") {
 				t.Errorf("unexpected arguments: %s", q)
 			}
 		} else if changed {
@@ -44,12 +46,12 @@ func TestResearchProtocol(t *testing.T) {
 		}
 	}
 	submit := func(m string) string {
-		w := call(s, "POST", "diagnoses", prefix+`"kind":"`+protocols[m].kind+`","question":"人声","hide":["A2"],"method":"`+m+`"}`)
-		var d diagnosis
+		w := call(s, "POST", "diagnoses", prefix+`"kind":"`+protocols[m].Kind+`","question":"人声","hide":["A2"],"method":"`+m+`"}`)
+		var d diagnosis.Run
 		if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &d) != nil {
 			t.Fatal(w)
 		}
-		b.wg.Wait()
+		b.diagnosis.Wait()
 		return "diagnoses/" + d.ID
 	}
 	for method := range protocols {
@@ -99,9 +101,9 @@ evidence.ingest(db,root)`)
 	log := filepath.Join(dir, "reviews.jsonl")
 	b := NewWorkbench(dir, log)
 	s.Workbench = b
-	old := evidenceClient
-	defer func() { b.Close(); evidenceClient = old }()
-	evidenceClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+
+	defer b.Close()
+	b.client = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		out, err := run(`import benchmark,evidence,json,sys
 from pathlib import Path
 code,data=evidence.query(benchmark.connect(Path(sys.argv[1])),sys.argv[2])
@@ -114,11 +116,11 @@ print(json.dumps(data))`, r.URL.RequestURI())
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(out))}, nil
 	})}
 	w := call(s, "POST", "diagnoses", `{"trial_id":"T1031","method":"e1_plan","question":"人声缺失吗","start_s":30,"end_s":40}`)
-	var d diagnosis
+	var d diagnosis.Run
 	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &d) != nil {
 		t.Fatal(w)
 	}
-	b.wg.Wait()
+	b.diagnosis.Wait()
 	path := "diagnoses/" + d.ID
 	for _, decision := range []string{"confirm", "reject", "retest"} {
 		if w := call(s, "POST", path+"/review", `{"operator":"r1","decision":"`+decision+`"}`); w.Code != 200 {
@@ -143,11 +145,11 @@ print(json.dumps(data))`, r.URL.RequestURI())
 	if os.Getenv("TEST_REAL_PYRCA") == "1" {
 		t.Run("PyRCA", func(t *testing.T) {
 			w := call(s, "POST", "diagnoses", `{"trial_id":"T1031","method":"e1_pyrca","question":"人声缺失吗","start_s":30,"end_s":40}`)
-			var job diagnosis
+			var job diagnosis.Run
 			if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &job) != nil || job.Status != "running" {
 				t.Fatal(w)
 			}
-			b.wg.Wait()
+			b.diagnosis.Wait()
 			w = call(s, "GET", "diagnoses/"+job.ID, "")
 			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &job) != nil || job.Status != "completed" {
 				t.Fatal(w)

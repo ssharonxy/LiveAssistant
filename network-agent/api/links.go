@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"github.com/liveassistant/network-agent/internal/field"
 	"io"
 	"net/http"
 	"time"
@@ -48,21 +49,6 @@ func (s *Server) fieldAgents(configured bool) []collector.Status {
 	}
 	return out
 }
-func matches(a collector.Status, b ipam.Binding) bool {
-	return a.Purpose == "field" && a.Mode == "LIVE" && a.Session == b.Session && a.Trial == b.Trial && a.ID == b.Collector && a.Graph == b.Graph
-}
-func findSource(agents []collector.Status, b ipam.Binding) (collector.Status, collector.State, bool) {
-	for _, a := range agents {
-		if matches(a, b) {
-			for _, src := range a.Sources {
-				if src.ID == b.Source {
-					return a, src, true
-				}
-			}
-		}
-	}
-	return collector.Status{}, collector.State{}, false
-}
 func (s *Server) links(w http.ResponseWriter, r *http.Request, store *ipam.Store, db ipam.State) {
 	if r.Method == "PUT" {
 		var in ipam.LinkEdit
@@ -72,7 +58,7 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, store *ipam.Store
 			return
 		}
 		if in.Action == "bind" {
-			a, src, ok := findSource(s.fieldAgents(true), in.Binding)
+			a, src, ok := field.FindSource(s.fieldAgents(true), in.Binding)
 			if !ok || !src.Verified || src.Kind == "file" || src.Kind == "mock" || !time.Now().Before(a.Until) {
 				planningError(w, 422, "请选择已授权且核实的现场来源")
 				return
@@ -105,7 +91,7 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, store *ipam.Store
 		}
 		bound := map[string]bool{}
 		for _, b := range v.Bindings {
-			if matches(a, b) && b.Program == program && now.Before(b.Until) {
+			if field.Matches(a, b) && b.Program == program && now.Before(b.Until) {
 				bound[b.Source] = true
 			}
 		}

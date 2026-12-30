@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
+
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -68,31 +68,36 @@ func validateDevice(s Source) error {
 
 type deviceREST struct {
 	base
-	src    Source
-	client *http.Client
+	src     Source
+	client  *http.Client
+	profile readProfile
 }
 
 func newRESTDevice(s Source) *deviceREST {
 	units := map[string]string{"frame_width": "px", "frame_height": "px", "recording": "boolean"}
+	var profile readProfile
 	switch s.Kind {
 	case "bmd_camera":
+		profile = cameraProfile{}
 		units["iso"] = "ISO"
 		units["gain_db"] = "dB"
 		units["shutter_speed"] = "denominator"
 		units["shutter_angle"] = "degrees"
 		units["white_balance"] = "K"
 	case "hyperdeck":
+		profile = deckProfile{}
 		units["playing"] = "boolean"
 		units["uptime"] = "s"
 		units["media_slots"] = "count"
 		units["remaining_bytes"] = "bytes"
 		units["remaining_seconds"] = "s"
 	case "kiloview_dxx":
+		profile = dxxProfile{}
 		units = map[string]string{"preview_count": "count", "output_count": "count", "preview_status": "code"}
 	}
 	tr := &http.Transport{Proxy: nil, MaxIdleConnsPerHost: 1, IdleConnTimeout: 30 * time.Second, MaxResponseHeaderBytes: 16384}
 	return &deviceREST{base{units}, s, &http.Client{Transport: tr, Timeout: 850 * time.Millisecond,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, profile}
 }
 func (d *deviceREST) Close() { d.client.CloseIdleConnections() }
 
@@ -157,109 +162,25 @@ func (d *deviceREST) Poll(ctx context.Context) Reading {
 		}
 	}
 	r := Reading{Values: map[string]any{}, Details: map[string]string{}, Missing: map[string]string{}, Status: "valid"}
-	invalid, denied := false, false
+
 	// Bound the entire request group, retaining successful fields if one call stalls.
 	group, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	defer cancel()
-	get := func(path string) any {
-		if denied || group.Err() != nil {
-			return nil
+	p := devicePoll{r: r, token: token, read: func(path string) (any, string) {
+		if group.Err() != nil {
+			return nil, "unavailable"
 		}
-		result, state := d.read(group, path, token)
-		if state == "denied" {
-			denied = true
-		}
-		if state == "invalid" {
-			invalid = true
-		}
-		return result
-	}
-	obj := func(path string) map[string]any { v, _ := get(path).(map[string]any); return v }
-	text := func(name string, v any) {
-		if str := cleanLabel(v); str != "" && (token == "" || !strings.Contains(str, token)) {
-			r.Details[name] = str
-		}
-	}
-	number := func(name string, v any, min, max float64) {
-		n, ok := v.(float64)
-		if ok && n >= min && n <= max && math.Trunc(n) == n {
-			r.Values[name] = n
-		} else if v != nil {
-			r.Missing[name] = "invalid"
-			invalid = true
-		}
-	}
-	boolean := func(name string, v any) {
-		if b, ok := v.(bool); ok {
-			r.Values[name] = b
-		} else if v != nil {
-			r.Missing[name] = "invalid"
-			invalid = true
-		}
-	}
-	if d.src.Kind == "kiloview_dxx" {
-		info := obj("/api/info/get")
-		text("model", info["device_name"])
-		text("firmware", info["firmware_version"])
-		text("version", info["software_version"])
-		if items, ok := obj("/api/preview/get")["position"].([]any); ok {
-			r.Values["preview_count"] = len(items)
-			if len(items) == 1 {
-				preview, _ := items[0].(map[string]any)
-				text("preview_format", preview["resolution"])
-				if v, ok := preview["status"].(float64); ok && math.Trunc(v) == v && v >= 0 && v <= 255 {
-					r.Values["preview_status"] = v
-				}
-			}
-		}
-		if items, ok := get("/api/output/list").([]any); ok {
-			r.Values["output_count"] = len(items)
-		}
-	} else {
-		const api = "/control/api/v1"
-		product := obj(api + "/system/product")
-		text("model", product["productName"])
-		text("version", product["softwareVersion"])
-		format := obj(api + "/system/videoFormat")
-		text("format", format["name"])
-		number("frame_width", format["width"], 1, 65536)
-		number("frame_height", format["height"], 1, 65536)
-		boolean("recording", obj(api + "/transports/0/record")["recording"])
-		if d.src.Kind == "bmd_camera" {
-			number("iso", obj(api + "/video/iso")["iso"], 1, 10000000)
-			number("white_balance", obj(api + "/video/whiteBalance")["whiteBalance"], 1, 100000)
-			number("gain_db", obj(api + "/video/gain")["gain"], -128, 128)
-			shutter := obj(api + "/video/shutter")
-			number("shutter_speed", shutter["shutterSpeed"], 1, 10000000)
-			if a, ok := shutter["shutterAngle"].(float64); ok && a > 0 && a <= 360 {
-				r.Values["shutter_angle"] = a
-			}
-		} else {
-			boolean("playing", get(api+"/transports/0/play"))
-			number("uptime", obj(api + "/system/uptime")["uptimeSeconds"], 0, 1e12)
-			if media, ok := obj(api + "/media/workingset")["workingset"].([]any); ok {
-				r.Values["media_slots"] = len(media)
-				for _, entry := range media {
-					slot, _ := entry.(map[string]any)
-					if slot["activeDisk"] != true && len(media) != 1 {
-						continue
-					}
-					number("remaining_bytes", slot["remainingSpace"], 0, 1<<53)
-					number("remaining_seconds", slot["remainingRecordTime"], 0, 1e12)
-					break
-				}
-			}
-		}
-		text("timecode", obj(api + "/transports/0/timecode")["display"])
-	}
-	if denied {
+		return d.read(group, path, token)
+	}}
+	d.profile.collect(&p)
+	if p.denied {
 		return failure("unavailable")
 	}
-	if len(r.Values) == 0 && len(r.Details) == 0 {
-		if invalid {
+	if len(p.r.Values) == 0 && len(p.r.Details) == 0 {
+		if p.invalid {
 			return failure("invalid")
 		}
 		return failure("unavailable")
 	}
-	return r
+	return p.r
 }

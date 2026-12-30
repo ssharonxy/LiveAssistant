@@ -190,23 +190,28 @@ func resolveStaticPath(requested string) string {
 func watch(ctx context.Context, server *api.Server, interval time.Duration, logger *slog.Logger) {
 	manager := server.Snapshot
 	var previous network.Snapshot
+	var previousRev uint64
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	capture := func() {
 		child, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
+		rev := server.Scope.Revision()
 		snap, err := manager.Capture(child)
 		if err != nil {
 			logger.Warn("network snapshot failed", "error", err)
 			return
 		}
-		if previous.SnapshotID != "" {
+		if !server.Scope.Publish(rev, snap) {
+			return
+		}
+		if previous.SnapshotID != "" && previousRev == rev {
 			for _, event := range network.Diff(previous, snap) {
 				server.Broadcast(event)
 			}
 		}
 		previous = snap
-		server.SetLast(snap)
+		previousRev = rev
 	}
 	capture()
 	for {

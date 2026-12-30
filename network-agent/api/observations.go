@@ -85,10 +85,9 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 }
 
 var trialPath = regexp.MustCompile(`^/api/v1/trials(?:/T[0-9]+(?:/(?:evidence|timeline|alignments|assessment))?)?$`)
-var evidenceClient = &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{MaxConnsPerHost: 4, IdleConnTimeout: 30 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-func evidence(w http.ResponseWriter, r *http.Request) {
-	proxy(w, r, evidenceClient)
+func newEvidenceClient() *http.Client {
+	return &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{MaxConnsPerHost: 4, IdleConnTimeout: 30 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 func proxy(w http.ResponseWriter, r *http.Request, client *http.Client) {
 	if r.Method != "GET" {

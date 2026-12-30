@@ -245,70 +245,38 @@ func (s *Store) edit(base uint64, apply func(*State) error) (State, error) {
 func (s *Store) UpdateDevices(base uint64, draft *Plan, form *Division, devices []Device, author, reason string) (State, Report, error) {
 	return s.SavePlan(base, draft, form, devices, nil, author, reason, nil)
 }
+
+// SavePlan remains available to callers of the original Go API.
 func (s *Store) SavePlan(base uint64, draft *Plan, form *Division, devices []Device, studio *StudioForm, author, reason string, local []string) (State, Report, error) {
+	if draft == nil {
+		return s.Confirm(base, author, reason, local)
+	}
+	return s.SaveDraft(base, DraftInput{Plan: *draft, Form: form, Devices: devices, Studio: studio, Author: author, Reason: reason}, local)
+}
+
+func (s *Store) SaveDraft(base uint64, draft DraftInput, local []string) (State, Report, error) {
+	return s.change(base, &draft, draft.Author, draft.Reason, local)
+}
+
+// Confirm never receives a replacement plan. The draft is read under the revision lock.
+func (s *Store) Confirm(base uint64, author, reason string, local []string) (State, Report, error) {
+	return s.change(base, nil, author, reason, local)
+}
+func (s *Store) change(base uint64, draft *DraftInput, author, reason string, local []string) (State, Report, error) {
 	var r Report
 	state, err := s.edit(base, func(db *State) error {
-		if draft == nil && db.Draft == nil {
-			return ErrNoDraft
+		version, report, err := db.propose(draft, author, reason, local)
+		r = report
+		if err != nil {
+			return err
 		}
-		plan := db.Working()
+		version.Activity = s.activity
+		version.At = time.Now().UTC()
 		if draft != nil {
-			plan = *draft
-		}
-		if draft == nil {
-			devices = db.Draft.Devices
-			studio = db.Draft.Studio
-		} else if devices == nil && db.Draft != nil {
-			devices = db.Draft.Devices
-		}
-		plan = db.WithEvidence(plan)
-		if studio != nil && !studio.valid() {
-			r.fail("", "studio", "BAD_STUDIO", "请核对工作室设备组、数量及网口")
-			return ErrInvalid
-		}
-		merged := mergeDevices(db.Devices(), devices, plan)
-		r, _ = inspectField(plan, merged, local)
-		if plan.CheckShape() != nil || draft == nil && !r.Valid {
-			return ErrInvalid
-		}
-		if (draft == nil && (author == "" || reason == "")) || (author != "" && !textOK(author)) || (reason != "" && !textOK(reason)) {
-			r.fail("", "author", "BAD_METADATA", "确认版本须填写有效的操作员和变更说明")
-			return ErrInvalid
-		}
-		if draft != nil {
-			// Changing a locked assignment takes an explicit unlock in a separate save.
-			if !r.CheckLocks(db.Working(), plan) {
-				return ErrInvalid
-			}
-		}
-		data, err := json.Marshal(plan)
-		if err != nil || len(data) > MaxPlanBytes {
-			return ErrLarge
-		}
-
-		if draft == nil {
-			form = db.Draft.Form
-		}
-		if form != nil && !checkForm(plan, *form, &r) {
-			return ErrInvalid
-		}
-		v := Version{Studio: studio, Revision: db.Revision + 1, At: time.Now().UTC(), Author: author, Reason: reason, Plan: plan, Activity: s.activity, Form: form}
-		if devices != nil {
-			if e := checkDevices(devices); e != nil {
-				r.fail("", "devices", "INVALID_DEVICE", e.Error())
-				return ErrInvalid
-			}
-		}
-		v.Devices = merged
-		if draft != nil {
-			db.Draft = &v
+			db.Draft = &version
 		} else {
-			if e := checkDevices(v.Devices); e != nil {
-				r.fail("", "devices", "INVALID_DEVICE", e.Error())
-				return ErrInvalid
-			}
-			db.Inventory = v.Devices
-			db.History = append(db.History, v)
+			db.Inventory = version.Devices
+			db.History = append(db.History, version)
 			db.Draft = nil
 		}
 		return nil

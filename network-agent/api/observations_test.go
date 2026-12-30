@@ -25,10 +25,11 @@ func call(s *Server, method, path, body string) *httptest.ResponseRecorder {
 
 func TestTrialProxyIsReadOnlyAndDropsCredentials(t *testing.T) {
 	s := newTestServer(t)
-	old := evidenceClient
-	defer func() { evidenceClient = old }()
+	b := NewWorkbench("", "")
+	s.Workbench = b
+	defer b.Close()
 	count := 0
-	evidenceClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+	b.client = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		count++
 		if r.URL.Host != "127.0.0.1:17891" || r.Header.Get("X-LiveAssistant-Token") != "" || r.Method != "GET" {
 			t.Fatal("bad proxy request")

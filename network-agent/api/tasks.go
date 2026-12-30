@@ -112,7 +112,7 @@ func (b *Workbench) tasks(w http.ResponseWriter, r *http.Request) {
 
 func (b *Workbench) trials(w http.ResponseWriter, r *http.Request, audit func(string, string, string, string, uint64)) {
 	if r.Method != "POST" {
-		evidence(w, r)
+		proxy(w, r, b.client)
 		return
 	}
 	if len(b.jobs) == 0 {
