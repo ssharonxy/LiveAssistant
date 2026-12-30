@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="554" viewBox="0 0 1080 554"><defs><marker id="m153655" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#153655"/></marker><marker id="m205C8C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#205C8C"/></marker><marker id="m00796E" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#00796E"/></marker><marker id="m984B15" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#984B15"/></marker><marker id="m61477F" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#61477F"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/><g font-family="Arial, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+<rect x="8" y="8" width="1064" height="84" rx="6" fill="white" stroke="#984B15" stroke-width="2" />
+<rect x="8" y="8" width="224" height="84" rx="6" fill="#FFF3E3" stroke="#984B15" stroke-width="2" />
+<text x="120" y="59" font-size="24" fill="#984B15" font-weight="700" text-anchor="middle">前端</text>
+<text x="373" y="58" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">选择试验与窗口</text>
+<text x="650" y="58" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">提交任务</text>
+<text x="927" y="58" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">展示与复核</text>
+<path d="M154 92V158" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="169" y="132" font-size="21" fill="#153655" font-weight="400" text-anchor="start">HTTP 请求</text>
+<path d="M925 159v-66" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="744" y="133" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">任务状态与报告</text>
+<rect x="8" y="159" width="1064" height="84" rx="6" fill="white" stroke="#205C8C" stroke-width="2" />
+<rect x="8" y="159" width="224" height="84" rx="6" fill="#EAF2FC" stroke="#205C8C" stroke-width="2" />
+<text x="120" y="210" font-size="24" fill="#205C8C" font-weight="700" text-anchor="middle">Go 入口</text>
+<text x="373" y="209" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">验证会话</text>
+<text x="650" y="209" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">记录运行状态</text>
+<text x="927" y="209" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">核验报告访问权</text>
+<path d="M154 243V309" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="169" y="283" font-size="21" fill="#153655" font-weight="400" text-anchor="start">本机 GET</text>
+<path d="M925 310v-66" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="744" y="284" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">证据或诊断结果</text>
+<rect x="8" y="310" width="1064" height="84" rx="6" fill="white" stroke="#00796E" stroke-width="2" />
+<rect x="8" y="310" width="224" height="84" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="120" y="361" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">Python 应用</text>
+<text x="373" y="360" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">查询并装配证据</text>
+<text x="650" y="360" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">调用诊断函数</text>
+<text x="927" y="360" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">汇总证据引用</text>
+<path d="M154 394V460" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="169" y="434" font-size="21" fill="#153655" font-weight="400" text-anchor="start">SQL 或函数调用</text>
+<path d="M925 461v-66" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="744" y="435" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">记录或算法输出</text>
+<rect x="8" y="461" width="1064" height="84" rx="6" fill="white" stroke="#61477F" stroke-width="2" />
+<rect x="8" y="461" width="224" height="84" rx="6" fill="#F3EFF9" stroke="#61477F" stroke-width="2" />
+<text x="120" y="512" font-size="24" fill="#61477F" font-weight="700" text-anchor="middle">计算与存储</text>
+<text x="373" y="511" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">SQLite 只读索引</text>
+<text x="650" y="511" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">规则与选点</text>
+<text x="927" y="511" font-size="23" fill="#153655" font-weight="400" text-anchor="middle">PyRCA 后验推断</text>
+</g></svg>

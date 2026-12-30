@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="584" viewBox="0 0 1080 584"><defs><marker id="m153655" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#153655"/></marker><marker id="m205C8C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#205C8C"/></marker><marker id="m00796E" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#00796E"/></marker><marker id="m984B15" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#984B15"/></marker><marker id="m61477F" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#61477F"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/><g font-family="Arial, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+<rect x="10" y="5" width="1060" height="77" rx="6" fill="#FFF3E3" stroke="#984B15" stroke-width="2" />
+<text x="540" y="51.5" font-size="24" fill="#984B15" font-weight="700" text-anchor="middle">前端按任务显示可用方法、版本与预算</text>
+<path d="M157 82V151" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="172" y="123.5" font-size="21" fill="#153655" font-weight="400" text-anchor="start">查询能力与提交选择</text>
+<path d="M920 151V82" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="715" y="124" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">方法目录与统一报告</text>
+<rect x="10" y="152" width="1060" height="77" rx="6" fill="#EAF2FC" stroke="#205C8C" stroke-width="2" />
+<text x="540" y="198.5" font-size="24" fill="#205C8C" font-weight="700" text-anchor="middle">Go 校验权限、预算和版本，管理运行号与复核</text>
+<path d="M265 229V294" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="280" y="268.5" font-size="21" fill="#153655" font-weight="400" text-anchor="start">指定方法或自动选择</text>
+<rect x="10" y="295" width="510" height="97" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="265" y="336.5" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">Python 方法注册与调度</text>
+<text x="265" y="369.5" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">解析方法标识，记录实际执行版本</text>
+<rect x="580" y="295" width="490" height="97" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="825" y="336.5" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">统一证据访问</text>
+<text x="825" y="369.5" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">限制点位、时间窗与读取费用</text>
+<path d="M580 344H520" stroke="#00796E" stroke-width="2.8" fill="none"  marker-end="url(#m00796E)"/>
+<path d="M265 392V433H982" stroke="#153655" stroke-width="2.8" fill="none" />
+<path d="M265 433H100" stroke="#153655" stroke-width="2.8" fill="none" />
+<path d="M100 433V473" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<rect x="6" y="474" width="188" height="98" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="100" y="516" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">规则基线</text>
+<text x="100" y="549" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">已有实现</text>
+<path d="M320 433V473" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<rect x="226" y="474" width="188" height="98" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="320" y="516" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">PyRCA</text>
+<text x="320" y="549" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">已有实现</text>
+<path d="M540 433V473" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<rect x="446" y="474" width="188" height="98" rx="6" fill="#F3EFF9" stroke="#61477F" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="540" y="516" font-size="24" fill="#61477F" font-weight="700" text-anchor="middle">BARO</text>
+<text x="540" y="549" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">候选方法</text>
+<path d="M760 433V473" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<rect x="666" y="474" width="188" height="98" rx="6" fill="#F3EFF9" stroke="#61477F" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="760" y="516" font-size="24" fill="#61477F" font-weight="700" text-anchor="middle">RCD</text>
+<text x="760" y="549" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">候选方法</text>
+<path d="M982 433V473" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<rect x="888" y="474" width="188" height="98" rx="6" fill="#F3EFF9" stroke="#61477F" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="982" y="516" font-size="24" fill="#61477F" font-weight="700" text-anchor="middle">自研方法</text>
+<text x="982" y="549" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">候选方法</text>
+</g></svg>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="550" viewBox="0 0 1080 550"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#153655"/></marker></defs><rect width="100%" height="100%" fill="white"/><g font-family="Arial, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+<rect x="12" y="6" width="1056" height="88" rx="9" stroke="#205C8C" stroke-width="2" fill="#F1F6FB"/>
+<text x="540" y="43" text-anchor="middle" fill="#205C8C" font-size="26" font-weight="700">Go 中心服务   /   main.go 组装依赖</text>
+<text x="540" y="76" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">本机页面通过 api 调用业务模块，独立上报端口只接收现场状态</text>
+<path d="M139 94v43" stroke="#153655" stroke-width="3" fill="none" marker-end="url(#m)"/>
+<rect x="12" y="138" width="254" height="90" rx="9" stroke="#00796E" stroke-width="2" fill="#E8F5F3"/>
+<text x="139" y="176" text-anchor="middle" fill="#00796E" font-size="26" font-weight="700">planning</text>
+<text x="139" y="209" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">规划与版本</text>
+<text x="139" y="269" text-anchor="middle" fill="#153655" font-size="22" font-weight="700">Ledger</text>
+<rect x="12" y="305" width="254" height="88" rx="9" stroke="#984B15" stroke-width="2" fill="#FFF3E3"/>
+<text x="139" y="342" text-anchor="middle" fill="#984B15" font-size="26" font-weight="700">ipam.Store</text>
+<text x="139" y="375" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">草案与确认版</text>
+<path d="M406 94v43" stroke="#153655" stroke-width="3" fill="none" marker-end="url(#m)"/>
+<rect x="279" y="138" width="254" height="90" rx="9" stroke="#00796E" stroke-width="2" fill="#E8F5F3"/>
+<text x="406" y="176" text-anchor="middle" fill="#00796E" font-size="26" font-weight="700">monitor</text>
+<text x="406" y="209" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">监测范围</text>
+<text x="406" y="269" text-anchor="middle" fill="#153655" font-size="22" font-weight="700">持久化函数</text>
+<rect x="279" y="305" width="254" height="88" rx="9" stroke="#984B15" stroke-width="2" fill="#FFF3E3"/>
+<text x="406" y="342" text-anchor="middle" fill="#984B15" font-size="26" font-weight="700">storage.Store</text>
+<text x="406" y="375" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">网卡选择</text>
+<path d="M673 94v43" stroke="#153655" stroke-width="3" fill="none" marker-end="url(#m)"/>
+<rect x="546" y="138" width="254" height="90" rx="9" stroke="#00796E" stroke-width="2" fill="#E8F5F3"/>
+<text x="673" y="176" text-anchor="middle" fill="#00796E" font-size="26" font-weight="700">diagnosis</text>
+<text x="673" y="209" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">诊断与复核</text>
+<text x="673" y="269" text-anchor="middle" fill="#153655" font-size="22" font-weight="700">Evidence · Journal</text>
+<rect x="546" y="305" width="254" height="88" rx="9" stroke="#984B15" stroke-width="2" fill="#FFF3E3"/>
+<text x="673" y="342" text-anchor="middle" fill="#984B15" font-size="26" font-weight="700">Python 与日志</text>
+<text x="673" y="375" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">证据及复核记录</text>
+<path d="M940 94v43" stroke="#153655" stroke-width="3" fill="none" marker-end="url(#m)"/>
+<rect x="813" y="138" width="254" height="90" rx="9" stroke="#00796E" stroke-width="2" fill="#E8F5F3"/>
+<text x="940" y="176" text-anchor="middle" fill="#00796E" font-size="26" font-weight="700">fleet</text>
+<text x="940" y="209" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">节点状态</text>
+<text x="940" y="269" text-anchor="middle" fill="#153655" font-size="22" font-weight="700">StatusReader</text>
+<rect x="813" y="305" width="254" height="88" rx="9" stroke="#984B15" stroke-width="2" fill="#FFF3E3"/>
+<text x="940" y="342" text-anchor="middle" fill="#984B15" font-size="26" font-weight="700">reporting</text>
+<text x="940" y="375" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">双向 TLS 上报</text>
+<text x="540" y="428" text-anchor="middle" fill="#153655" font-size="21" font-weight="400">节目检查的输入来自 ipam 台账、本地采集和 fleet 节点列表</text>
+<rect x="12" y="445" width="1056" height="94" rx="9" stroke="#00796E" stroke-width="2" fill="#E8F5F3"/>
+<text x="540" y="485" text-anchor="middle" fill="#00796E" font-size="26" font-weight="700">field   /   节目检查</text>
+<text x="540" y="518" text-anchor="middle" fill="#153655" font-size="22" font-weight="400">仅比较确认版、节目绑定和有效观测。草案、过期记录和未核实来源不能判为正常。</text>
+</g></svg>

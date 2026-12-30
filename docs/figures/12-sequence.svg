@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="762" viewBox="0 0 1080 762"><defs><marker id="m153655" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#153655"/></marker><marker id="m205C8C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#205C8C"/></marker><marker id="m00796E" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#00796E"/></marker><marker id="m984B15" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#984B15"/></marker><marker id="m61477F" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#61477F"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/><g font-family="Arial, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+<rect x="5" y="6" width="198" height="65" rx="6" fill="#FFF3E3" stroke="#984B15" stroke-width="2" />
+<text x="104" y="46.5" font-size="24" fill="#984B15" font-weight="700" text-anchor="middle">浏览器</text>
+<path d="M104 71V752" stroke="#A4B6C5" stroke-width="2.8" fill="none" stroke-dasharray="9 6"/>
+<rect x="287" y="6" width="198" height="65" rx="6" fill="#EAF2FC" stroke="#205C8C" stroke-width="2" />
+<text x="386" y="46.5" font-size="24" fill="#205C8C" font-weight="700" text-anchor="middle">Go 后端</text>
+<path d="M386 71V752" stroke="#A4B6C5" stroke-width="2.8" fill="none" stroke-dasharray="9 6"/>
+<rect x="573" y="6" width="198" height="65" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="672" y="46.5" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">Python 服务</text>
+<path d="M672 71V752" stroke="#A4B6C5" stroke-width="2.8" fill="none" stroke-dasharray="9 6"/>
+<rect x="870" y="6" width="198" height="65" rx="6" fill="#F3EFF9" stroke="#61477F" stroke-width="2" />
+<text x="969" y="46.5" font-size="24" fill="#61477F" font-weight="700" text-anchor="middle">PyRCA</text>
+<path d="M969 71V466" stroke="#A4B6C5" stroke-width="2.8" fill="none" stroke-dasharray="9 6"/>
+<path d="M104 125H386" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="245" y="114" font-size="22" fill="#153655" font-weight="400" text-anchor="middle">POST /diagnoses</text>
+<path d="M386 184H104" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="245" y="173" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">202　返回 run_id</text>
+<path d="M386 244H672" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="529" y="233" font-size="22" fill="#153655" font-weight="400" text-anchor="middle">GET　assessment</text>
+<rect x="512" y="267" width="320" height="52" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="672" y="302" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">读取 SQLite 并校验窗口</text>
+<path d="M672 367H969" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="820.5" y="356" font-size="22" fill="#153655" font-weight="400" text-anchor="middle">已知辅助点异常位</text>
+<path d="M969 428H672" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="820.5" y="417" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">四类后验分数</text>
+<path d="M672 485H386" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="529" y="474" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">报告或失败状态</text>
+<rect x="8" y="509" width="770" height="239" rx="6" fill="#F7FAFC" stroke="#153655" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="28" y="543" font-size="22" fill="#153655" font-weight="700" text-anchor="start">轮询可与推断并行，以下示意完成时的一次查询</text>
+<path d="M104 592H386" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="245" y="581" font-size="22" fill="#153655" font-weight="400" text-anchor="middle">GET　按运行号查询</text>
+<path d="M386 639H672" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="529" y="628" font-size="22" fill="#153655" font-weight="400" text-anchor="middle">GET　alignments</text>
+<path d="M672 685H386" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="529" y="674" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">授权与摘要校验</text>
+<path d="M386 731H104" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="245" y="720" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">200　completed + 报告</text>
+<text x="927" y="586" font-size="22" fill="#61477F" font-weight="700" text-anchor="middle">模型调用超时</text>
+<text x="927" y="626" font-size="22" fill="#61477F" font-weight="400" text-anchor="middle">或输出无效时</text>
+<text x="927" y="666" font-size="22" fill="#61477F" font-weight="400" text-anchor="middle">回退严格规则</text>
+<text x="927" y="706" font-size="22" fill="#61477F" font-weight="400" text-anchor="middle">并记录原因</text>
+</g></svg>

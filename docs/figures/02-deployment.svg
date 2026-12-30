@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="750" viewBox="0 0 1080 750"><defs><marker id="m153655" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#153655"/></marker><marker id="m205C8C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#205C8C"/></marker><marker id="m00796E" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#00796E"/></marker><marker id="m984B15" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#984B15"/></marker><marker id="m61477F" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#61477F"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/><g font-family="Arial, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+<rect x="10" y="8" width="1060" height="91" rx="6" fill="#FFF3E3" stroke="#984B15" stroke-width="2" />
+<text x="540" y="46.5" font-size="24" fill="#984B15" font-weight="700" text-anchor="middle">浏览器工作台</text>
+<text x="540" y="79.5" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">证据查询　evidence.html　　　　回放与诊断　assistant.html</text>
+<path d="M95 100V176" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="110" y="145" font-size="21" fill="#153655" font-weight="400" text-anchor="start">HTTP　提交任务、轮询结果与复核</text>
+<path d="M970 176V100" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="754" y="146" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">JSON、MP4 或网络变化事件</text>
+<rect x="10" y="177" width="1060" height="150" rx="6" fill="white" stroke="#205C8C" stroke-width="2" />
+<text x="34" y="213" font-size="25" fill="#205C8C" font-weight="700" text-anchor="start">Go 业务入口　127.0.0.1:17890</text>
+<rect x="32" y="236" width="312" height="70" rx="6" fill="#EAF2FC" stroke="#205C8C" stroke-width="2" />
+<text x="188" y="279" font-size="24" fill="#205C8C" font-weight="700" text-anchor="middle">会话与路由校验</text>
+<rect x="378" y="236" width="318" height="70" rx="6" fill="#EAF2FC" stroke="#205C8C" stroke-width="2" />
+<text x="537" y="279" font-size="24" fill="#205C8C" font-weight="700" text-anchor="middle">异步任务与复核</text>
+<rect x="730" y="236" width="318" height="70" rx="6" fill="#EAF2FC" stroke="#205C8C" stroke-width="2" />
+<text x="889" y="279" font-size="24" fill="#205C8C" font-weight="700" text-anchor="middle">网络采集与媒体读取</text>
+<path d="M95 327V404" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="110" y="372.5" font-size="21" fill="#153655" font-weight="400" text-anchor="start">受限 GET　查询与诊断参数</text>
+<path d="M970 404V327" stroke="#00796E" stroke-width="2.8" fill="none" stroke-dasharray="9 6" marker-end="url(#m00796E)"/>
+<text x="744" y="374" font-size="22" fill="#00796E" font-weight="400" text-anchor="middle">JSON　报告、引用、对齐信息</text>
+<rect x="10" y="405" width="1060" height="152" rx="6" fill="white" stroke="#00796E" stroke-width="2" />
+<text x="34" y="441" font-size="25" fill="#00796E" font-weight="700" text-anchor="start">Python 证据与诊断服务　127.0.0.1:17891</text>
+<rect x="32" y="463" width="312" height="73" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="188" y="507.5" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">证据查询</text>
+<rect x="378" y="463" width="318" height="73" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="537" y="507.5" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">授权与窗口装配</text>
+<rect x="730" y="463" width="318" height="73" rx="6" fill="#E7F5F1" stroke="#00796E" stroke-width="2" />
+<text x="889" y="507.5" font-size="24" fill="#00796E" font-weight="700" text-anchor="middle">规则与算法调度</text>
+<path d="M344 500H377" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<path d="M696 500H729" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<path d="M180 557V644" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="195" y="607.5" font-size="21" fill="#153655" font-weight="400" text-anchor="start">只读 SQL</text>
+<path d="M578 557V644" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="593" y="607.5" font-size="21" fill="#153655" font-weight="400" text-anchor="start">标准输入输出</text>
+<path d="M928 557V644" stroke="#153655" stroke-width="2.8" fill="none"  marker-end="url(#m153655)"/>
+<text x="943" y="607.5" font-size="21" fill="#153655" font-weight="400" text-anchor="start">本机 HTTP</text>
+<rect x="10" y="645" width="322" height="95" rx="6" fill="#F0F4F8" stroke="#153655" stroke-width="2" />
+<text x="171" y="685.5" font-size="24" fill="#153655" font-weight="700" text-anchor="middle">SQLite 索引</text>
+<text x="171" y="718.5" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">观测值与同段映射</text>
+<rect x="360" y="645" width="362" height="95" rx="6" fill="#F3EFF9" stroke="#61477F" stroke-width="2" />
+<text x="541" y="685.5" font-size="24" fill="#61477F" font-weight="700" text-anchor="middle">PyRCA 子进程</text>
+<text x="541" y="718.5" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">已知异常位 → 后验分数</text>
+<rect x="750" y="645" width="320" height="95" rx="6" fill="#F3EFF9" stroke="#61477F" stroke-width="2" />
+<text x="910" y="685.5" font-size="24" fill="#61477F" font-weight="700" text-anchor="middle">可选语言模型</text>
+<text x="910" y="718.5" font-size="21" fill="#153655" font-weight="400" text-anchor="middle">仅接收授权摘要</text>
+</g></svg>
