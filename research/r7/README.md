@@ -5,11 +5,32 @@
 | 要处理的事情 | 从这里开始 |
 |---|---|
 | 当天先导与不可补采字段 | [现场执行单、事件矩阵和数据字典](FIELD.md) · [空表](templates/) |
+| 先读哪些论文 | [10篇精读路线、原文与采集改法](READING.md) |
+| 直播 AI 诊断 | [工业与研究参照、三任务交叉检验、只读方案](AGENT.md) |
+| 手动合码 | [本地合入脚本](merge-r7.sh)，使用方法见下文 |
 | 研究安排与系统缺口 | [剩余七周计划](PLAN.md) |
 | 哪些内容能采、谁能看 | [授权、隔离与发布](ACCESS.md) |
 | 同类研究及发表边界 | [专项审查与相关工作](REVIEW.md) · [对照表](evidence/matrix.tsv) · [增量文献](evidence/increment.ris) |
 | 追溯检索 | [源文件指纹](working/sources.tsv) · [重点复核](working/checks.tsv) · [请求日志](evidence/log.tsv) · [重排候选](evidence/queue.tsv) · [缺题名](evidence/missing.tsv) · [版本提示](working/overlap.tsv) |
 | 看数据形态 | [模拟登记](examples/register/T9107.json) · [模拟真值](examples/private/T9107.json) · [预期质检](examples/expected_qc.json) |
+
+## 从独立任务分支手动合入
+
+在开发仓库根目录执行。只从 archive 内的独立任务副本运行脚本。默认对 feat_subnet_planning 预检，不合并。核对输出中的源、目标和提交号，确认和交付记录一致后才执行第二步。以下命令适用于当前 macOS 目录结构，需 Bash、Git 和 Python 3.11+。
+
+```sh
+r7="$PWD/archive/LiveAssistant-RCA-R7/research/r7/merge-r7.sh"
+tip=$(git -C "$(dirname "$r7")" rev-parse HEAD)
+bash "$r7" --check --expect "$tip"
+```
+
+第二步在同一终端执行。
+
+```sh
+bash "$r7" --apply --expect "$tip"
+```
+
+脚本只从本地任务仓库取指定提交，先留 backup/before-rca-r7- 开头的开发提交分支，再按历史快进或创建合并提交。备份只指向原提交，不含未提交文件。不推送、不清理、不自动暂存。暂存区非空、其他受跟踪改动（已有 Agent 二进制除外）、目标目录冲突或分支不符时停止。若异常先读 Git 状态，不做强制覆盖。执行成功后再次运行会提示已包含该提交。开发副本中合入后的脚本不再作为合入入口。
 
 ## 十分钟内离线演练
 

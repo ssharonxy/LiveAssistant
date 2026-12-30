@@ -134,3 +134,53 @@ DO  - 10.5281/zenodo.7124945
 PY  - 2022
 N1  - 登记 d04#1–2，另号7124944，x3。第七轮工作条目，详见 matrix.tsv。
 ER  -
+
+TY  - CONF
+ID  - R717
+TI  - NOTSOFAR-1 Challenge: New Datasets, Baseline, and Tasks for Distant Meeting Transcription
+AU  - Vinnikov, Alon
+PY  - 2024
+T2  - Interspeech 2024
+DO  - 10.21437/Interspeech.2024-1788
+UR  - https://www.isca-archive.org/interspeech_2024/vinnikov24_interspeech.html
+N1  - 仅列第一作者。近讲参考与多人校核另见 CHiME-8 Task 2。用途及限制见 READING.md。
+ER  -
+
+TY  - UNPB
+ID  - R718
+TI  - OpenRCA 2.0: From Outcome Labels to Causal Process Supervision
+AU  - Fang, Aoyang
+AU  - Yang, Yifan
+AU  - Shang, Jin'ao
+AU  - Lu, Qisheng
+AU  - Xu, Junjielung
+AU  - Wang, Rui
+AU  - Zhang, Songhan
+AU  - Zhang, Yuzhong
+AU  - Yu, Boxi
+AU  - He, Pinjia
+PY  - 2026
+UR  - https://arxiv.org/abs/2606.27154
+N1  - arXiv 预印本。正文第2节、附录 A.6、D、E。公开发行状态未核实。
+ER  -
+
+TY  - JOUR
+ID  - R719
+TI  - The 2023 video similarity dataset and challenge
+AU  - Pizzi, Ed
+AU  - Kordopatis-Zilos, Giorgos
+AU  - Patel, Hiral
+AU  - Postelnicu, Gheorghe
+AU  - Nagavara Ravindra, Sugosh
+AU  - Gupta, Akshay
+AU  - Papadopoulos, Symeon
+AU  - Tolias, Giorgos
+AU  - Douze, Matthijs
+JO  - Computer Vision and Image Understanding
+PY  - 2024
+VL  - 243
+SP  - 103997
+DO  - 10.1016/j.cviu.2024.103997
+UR  - https://github.com/facebookresearch/vsc2022
+N1  - 出版社摘要与节选、作者仓库 README 基线与许可。核对的是期刊版题录。
+ER  -
