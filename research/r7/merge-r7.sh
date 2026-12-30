@@ -78,7 +78,7 @@ dst fetch --no-tags --no-write-fetch-head --no-recurse-submodules "$source_root"
 check_target
 backup="backup/before-rca-r7-$(date +%Y%m%d-%H%M%S)-${start:0:8}"
 dst branch "$backup" "$start"
-echo "已保留原提交分支 $backup（不包含未提交内容）"
+echo "已保留原提交分支 ${backup}（不包含未提交内容）"
 if dst merge-base --is-ancestor "$start" "$tip"; then
   dst merge --ff-only "$tip"
 else
