@@ -1,0 +1,136 @@
+TY  - CPAPER
+ID  - R701
+TI  - A service-oriented fault monitor for digital terrestrial television broadcasting networks
+UR  - https://doi.org/10.1145/2037296.2037320
+DO  - 10.1145/2037296.2037320
+PY  - 2011
+N1  - 摘要 relaa14n1#5，源自D12索引推荐。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - JOUR
+ID  - R702
+TI  - Design and Applications of GLANCE: GLanceable Alarm Notification for a User Centered Experience
+UR  - https://www.mdpi.com/2076-3417/11/2/669
+DO  - 10.3390/app11020669
+PY  - 2021
+N1  - 全文4.2、5、文献59，zzz01#1。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - JOUR
+ID  - R703
+TI  - 基于人工智能的广播电视播出系统故障智能预警技术
+UR  - https://doi.org/10.16280/j.videoe.2026.08.005
+DO  - 10.16280/j.videoe.2026.08.005
+PY  - 2026
+N1  - 摘要 v07#5。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - JOUR
+ID  - R704
+TI  - 广播电视发射台站音频实时监测与故障自动诊断技术
+UR  - https://doi.org/10.16280/j.videoe.2026.05.067
+DO  - 10.16280/j.videoe.2026.05.067
+PY  - 2026
+N1  - 摘要 v07#6。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - JOUR
+ID  - R705
+TI  - 构建演播室监控系统的技术策略
+UR  - https://www.cqvip.com/doc/journal/662472871
+PY  - 2014
+N1  - 摘要 vvv09#2。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - PAT
+ID  - R706
+TI  - 一种视频直播质量的链路监控系统及方法
+UR  - https://patents.google.com/patent/CN113747188A/zh
+M1  - CN113747188A
+PY  - 2021
+N1  - 公开说明书具体实施方式，patn。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - PAT
+ID  - R707
+TI  - 流媒体故障监测方法及装置
+UR  - https://patents.google.com/patent/CN112954372A/zh
+M1  - CN112954372A
+PY  - 2021
+N1  - 摘要、发明内容，patn。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - PAT
+ID  - R708
+TI  - 直播故障检测处理方法及其装置、设备、介质、产品
+UR  - https://patents.google.com/patent/CN114116278B/zh
+M1  - CN114116278B
+PY  - 2024
+N1  - 说明书音频监听与图9，pat3。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - DATA
+ID  - R709
+TI  - AMI Meeting Corpus
+UR  - https://groups.inf.ed.ac.uk/ami/corpus/overview.shtml
+N1  - 机构概览索引 audio1，直连未成功。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - ELEC
+ID  - R710
+TI  - Live IP Software Toolkit (LIST) v2.2
+UR  - https://tech.ebu.ch/list/
+N1  - EBU Audio-to-Video Sync 小节，mediaf。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - PAT
+ID  - R711
+TI  - 一种演播室视景智能控制播出系统及方法
+UR  - https://www.cqvip.com/doc/patent/00029HCIMND87JL0MPD00J4P9Y
+PY  - 2026
+N1  - 专利摘要 v02#5。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - JOUR
+ID  - R712
+TI  - 中波广播发射系统音频信号多源融合监测方法研究
+UR  - https://doi.org/10.16311/j.audioe.2026.07.052
+DO  - 10.16311/j.audioe.2026.07.052
+PY  - 2026
+N1  - 摘要 vvv10#6。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - JOUR
+ID  - R713
+TI  - 基于DCT和深度学习算法的电视信号错播检测
+UR  - https://doi.org/10.12071/ccatv.2022-08-006
+DO  - 10.12071/ccatv.2022-08-006
+PY  - 2022
+N1  - 摘要 vvv05#9。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - JOUR
+ID  - R714
+TI  - 基于数据融合的电视监测平台构建
+UR  - https://www.cqvip.com/doc/journal/7200303164
+PY  - 2024
+N1  - 摘要 vvv03#12。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - DATA
+ID  - R715
+TI  - Dataset for Uplink-based Live Session Model for Stalling Prediction in Video Streaming
+UR  - https://doi.org/10.5281/zenodo.7124890
+DO  - 10.5281/zenodo.7124890
+PY  - 2022
+N1  - 登记 d04#3–4，另号7124889，x2未取回。第七轮工作条目，详见 matrix.tsv。
+ER  -
+
+TY  - DATA
+ID  - R716
+TI  - Uplink-based Live Session Model for Stalling Prediction in Video Streaming
+UR  - https://doi.org/10.5281/zenodo.7124945
+DO  - 10.5281/zenodo.7124945
+PY  - 2022
+N1  - 登记 d04#1–2，另号7124944，x3。第七轮工作条目，详见 matrix.tsv。
+ER  -
