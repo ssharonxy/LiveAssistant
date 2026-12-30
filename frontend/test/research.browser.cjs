@@ -1,7 +1,8 @@
 // Run against an isolated MOCK instance started by research/reproduce.sh --serve.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
+const {readFileSync,mkdirSync}=require('node:fs');
+const path=require('node:path');
 const {chromium}=require('playwright');
 
 test('MOCK archive, aligned playback, evidence, diagnosis, review and export',async t=>{
@@ -11,7 +12,23 @@ test('MOCK archive, aligned playback, evidence, diagnosis, review and export',as
   const page=await browser.newPage();
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(20000);
+  const output=process.env.MOCK_EXPORTS;
+  if(output)mkdirSync(output,{mode:0o700});
+  const download=async method=>{
+    const pending=page.waitForEvent('download');
+    await page.click('#download');
+    const file=await pending;
+    const target=output?path.join(output,method+'.json'):await file.path();
+    if(output)await file.saveAs(target);
+    const job=JSON.parse(readFileSync(target,'utf8'));
+    assert.equal(job.report.mode,'MOCK');
+    assert.equal(job.report.method,method);
+    assert.equal(job.report.actual_method,method);
+    assert.equal(job.trial_id,'T1031');
+    assert.deepEqual(job.report.causes,['A02']);
+    return job;
+  };
   const wait=(id,text)=>page.locator(id).filter({hasText:text}).first().waitFor();
   const run=async text=>{
     await page.click('#diagnose');
@@ -61,11 +78,20 @@ test('MOCK archive, aligned playback, evidence, diagnosis, review and export',as
   }
   await page.reload();
   await wait('#review-state','3 次复核');
-  const downloaded=page.waitForEvent('download');
-  await page.click('#download');
-  const data=JSON.parse(readFileSync(await (await downloaded).path(),'utf8'));
-  assert.deepEqual(data.report.causes,['A02']);
+  const data=await download('e1_plan');
+  assert.equal(data.report.query_count,2);
   assert.deepEqual(data.reviews.map(r=>r.decision),['confirm','reject','retest']);
+  if(output || process.env.TEST_REAL_PYRCA==='1'){
+    await page.selectOption('#method','e1_pyrca');
+    assert.equal(await page.inputValue('#budget'),'3');
+    await run('e1_pyrca');
+    assert.equal(await page.locator('.posterior').count(),4);
+    const {report}=await download('e1_pyrca');
+    assert.equal(report.model_executed,true);
+    assert.ok(!report.fallback);
+    assert.equal(report.query_count,3);
+    assert.ok(Math.abs(report.scores.A02-.882)<1e-12);
+  }
   await page.selectOption('#method','agent');
   await run('回退');
   await page.selectOption('#kind','');
@@ -77,7 +103,20 @@ test('MOCK archive, aligned playback, evidence, diagnosis, review and export',as
     await wait('#mode-label',tid);
     await page.selectOption('#kind',kind);
     await run(text);
+    if(tid==='T1023'){
+      await page.selectOption('#method','e2_intent');
+      await run('e2_intent');
+      await page.click('#analysis summary');
+      await page.check('#mask [value=V0]');
+      await run('e2_intent');
+      await wait('#headline','节目意图未核实');
+    }
     if(tid==='T1022'){
+      for(const method of ['e3_window_1','e3_window_2']){
+        await page.selectOption('#method',method);
+        await run(method);
+      }
+      await page.selectOption('#method','adaptive');
       await page.click('#analysis summary');
       await page.check('#mask [value=P2]');
       await run('P1 → P3');

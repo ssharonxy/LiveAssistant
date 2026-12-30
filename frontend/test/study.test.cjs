@@ -122,3 +122,24 @@ test('pilot methods are scoped to the selected task and restore the manual budge
   assert.equal(el.budget.value,'5');
   assert.ok(methods.every(m=>m.disabled));
 });
+
+// Optional controller-level replay. These are Blob captures, not browser downloads.
+if(process.env.MOCK_CONTROLLER_DIR){
+  test('two- and three-query MOCK reports survive the actual export handler',async()=>{
+    const root=process.env.MOCK_CONTROLLER_DIR;
+    for(const [method,cost] of [['e1_plan',2],['e1_pyrca',3]]){
+      const report=JSON.parse(fs.readFileSync(path.join(root,method+'.json'),'utf8'));
+      assert.equal(report.mode,'MOCK');
+      assert.equal(report.actual_method,method);
+      assert.equal(report.query_count,cost);
+      const job={trial_id:'T1031',run_id:'R'+cost,status:'completed',report,reviews:[]};
+      const {el,downloads}=controller(job);
+      await new Promise(setImmediate);
+      await el.download.onclick();
+      assert.equal(downloads.length,1);
+      const raw=await downloads[0].blob.text();
+      assert.deepEqual(JSON.parse(raw),job);
+      fs.writeFileSync(path.join(root,method+'.controller.json'),raw,{flag:'wx',mode:0o600});
+    }
+  });
+}
