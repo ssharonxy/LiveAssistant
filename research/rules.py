@@ -3,6 +3,8 @@ from collections import defaultdict
 from statistics import median
 from time import perf_counter
 
+import e1
+import pilot
 from study import AUDIO, VIDEO, MAIN, VERSION
 
 METHODS = ("B0","B1","B2","B3","B4","adaptive","agent","full")
@@ -93,7 +95,7 @@ def delays(by_point,limits,start,end,segments=None):
 
 
 def diagnose(study, get, kind, start, end, method="adaptive", budget=3, hidden=(),
-             ablation="none", planner=None):
+             ablation="none", planner=None, model=None):
     """get(point) is a restricted read capability. It is called only after budget checks."""
     begin=perf_counter()
     limits=study["limits"]
@@ -108,7 +110,15 @@ def diagnose(study, get, kind, start, end, method="adaptive", budget=3, hidden=(
                 alignment_rev=study["alignment_rev"],threshold_rev=study["threshold_rev"],
                 query_log=trace, facts=facts, masked=sorted(hidden),bounds=None,detected=None,
                 interval_s=None, candidates=[], alternatives=[], next_checks=[])
+    controlled = method in e1.METHODS
+    if controlled:
+        report.update(method_version=e1.VERSION, model_config=e1.CONFIG, causes=[], scores={},
+                      abstention=None, observations=observations)
     def finish(status):
+        if controlled:
+            report["unqueried"]=[p for p in e1.AUX if p not in seen and p not in hidden]
+            if not report["causes"]:
+                report["abstention"]=report["abstention"] or status
         if planner and method in ("agent","B3") and not report.get("fallback") and ablation!="fixed":
             # Model may defer or endorse the supported boundary, never invent a narrower one.
             option="/".join(report["bounds"]) if report["bounds"] else status
@@ -131,6 +141,10 @@ def diagnose(study, get, kind, start, end, method="adaptive", budget=3, hidden=(
             else "not_applicable" if report["detected"] is False else "insufficient_evidence")
         report.update(status=status,refs=sorted(refs),missing=sorted(missing),conflicts=sorted(conflicts),
                       query_count=calls, elapsed_ms=round(1000*(perf_counter()-begin),3))
+        if controlled and report["abstention"]:
+            report["resolution"]="uncertain" if report["causes"] else "insufficient_evidence"
+            if status=="normal":
+                report["resolution"]="not_applicable"
         if status in ("conflict","unaligned","insufficient_evidence","missing_upstream","not_measurable"):
             report["next_checks"].append("复核取点、节目版本、时间锚点及缺测区间")
         if missing:
@@ -144,6 +158,8 @@ def diagnose(study, get, kind, start, end, method="adaptive", budget=3, hidden=(
     if method in ("agent","B3") and not planner:
         report.update(actual_method="adaptive" if method=="agent" else "B2",fallback="model_unavailable")
     if not study["verified"] or study["basis"]=="unverified" or kind=="E3" and not study["timing_verified"]:
+        return finish("unaligned")
+    if controlled and (kind!="E1" or path!=AUDIO or ablation!="none"):
         return finish("unaligned")
     effective=report["actual_method"]
     if ablation=="fixed":
@@ -203,6 +219,23 @@ def diagnose(study, get, kind, start, end, method="adaptive", budget=3, hidden=(
 
     for p in (["P3"] if effective=="B0" else MAIN):
         read(p)
+    if method in pilot.METHODS:
+        report["observations"]=observations
+        if conflicts:
+            return finish("conflict")
+        if kind=="E2":
+            reference_unavailable=study["quality"].get("V0",{}).get("status")=="unavailable"
+            status=pilot.picture(report,evidence,path,set(hidden)|({"V0"} if reference_unavailable else set()),
+                                 limits,read,conflicts)
+            report["unqueried"]=[p for p in ("V1","V2") if p in path and p not in seen and p not in hidden]
+            if status=="intent_unknown":
+                report["next_checks"].append("仅可比较各点的匹配标记，请核实独立节目意图 V0。")
+            if "V0" in seen:
+                report["reference_points"]=["V0"]
+        else:
+            status=pilot.latency(report,evidence,segments,limits["baseline_noise_s"],read,hidden)
+            report["unqueried"]=[p for p in ("D1","N1") if p not in seen and p not in hidden]
+        return finish(status)
     extras=[p for p in path if p not in MAIN]
     if kind=="E3":
         extras=["D1","N1"]
@@ -230,7 +263,7 @@ def diagnose(study, get, kind, start, end, method="adaptive", budget=3, hidden=(
     def intended(t):
         return kind!="E1" or any(a<=t<b for a,b in expected)
     negative={t for t,v in evidence.get("P3",{}).items() if v[0] is False and intended(t)}
-    while calls<max_calls and available:
+    while not controlled and calls<max_calls and available:
         options=available.copy()
         if kind=="E3" and effective in ("adaptive","agent","B4"):
             d=delays(evidence,limits,start,end,segments)
@@ -316,6 +349,54 @@ def diagnose(study, get, kind, start, end, method="adaptive", budget=3, hidden=(
     event=max(episodes,key=lambda g:g[1]-g[0])
     report.update(interval_s=event,detected=True)
     negative={t for t in negative if event[0]<=t<event[1]}
+    if controlled:
+        if method=="e1_pyrca":
+            report["model_executed"]=False
+        def speech(point):
+            series=evidence.get(point,{})
+            matched=[series[t] for t in sorted(negative) if t in series]
+            states={r[0] for r in matched}
+            if len(states)>1:
+                conflicts.add(point)
+            usable=len(states)==1 and len(matched)>=len(negative)*limits["coverage"]
+            if not usable and point in seen:
+                missing.add(point)
+            return matched[0][0] if usable else None
+
+        main={p:speech(p) for p in MAIN}
+        report["sequence"]=list(main.items())
+        if conflicts:
+            return finish("conflict")
+        if any(v is None for v in main.values()):
+            return finish("insufficient_evidence")
+        if any(main.values()):
+            report["abstention"]="outside_scope"
+            return finish("outside_scope")
+        values={}
+        while calls<budget and available:
+            point=e1.choose(method,available,values,budget-calls)
+            if point is None:
+                break
+            read(point,True)
+            available.remove(point)
+            values[point]=speech(point)
+            trace[-1].update(value=values[point], compatible=e1.compatible(values),
+                             result="conflict" if point in conflicts else
+                             "unavailable" if values[point] is None else "ok")
+        ordered=[(p,values.get(p)) for p in e1.AUX]+list(main.items())
+        report["sequence"]=ordered
+        report["event_refs"]={p:[evidence[p][t][1] for t in sorted(negative) if t in evidence[p]]
+                              for p in evidence}
+        if conflicts:
+            return finish("conflict")
+        report.update(e1.infer(method,values,model))
+        if method=="e1_pyrca":
+            report["model_executed"]=bool(report["scores"])
+        if report["abstention"]=="conflict":
+            conflicts.update(p for p,v in values.items() if v is not None)
+            return finish("conflict")
+        if report["abstention"]:
+            report["next_checks"].append("证据未支持单一归因，复核辅助点与采集有效性")
     ordered=[]
     for p in path:
         series=evidence.get(p,{})

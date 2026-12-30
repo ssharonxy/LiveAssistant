@@ -130,7 +130,7 @@ func proxy(w http.ResponseWriter, r *http.Request, client *http.Client) {
 		return
 	}
 	switch resp.StatusCode {
-	case 200, 400, 403, 404, 503:
+	case 200, 400, 403, 404, 409, 413, 429, 503, 504:
 	default:
 		http.Error(w, "invalid upstream response", 503)
 		return
@@ -139,6 +139,7 @@ func proxy(w http.ResponseWriter, r *http.Request, client *http.Client) {
 		http.Error(w, "invalid evidence", 503)
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.StatusCode)
 	w.Write(body)

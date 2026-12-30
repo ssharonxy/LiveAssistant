@@ -47,6 +47,7 @@ type diagnosis struct {
 	ID      string          `json:"run_id"`
 	Trial   string          `json:"trial_id"`
 	Status  string          `json:"status"`
+	Failure int             `json:"failure_status,omitempty"`
 	Report  json.RawMessage `json:"report,omitempty"`
 	Created time.Time       `json:"created_at"`
 	Reviews []review        `json:"reviews,omitempty"`
@@ -67,6 +68,17 @@ type input struct {
 	Question string   `json:"question"`
 }
 
+// Fixed budgets keep closed-set experiments separate from legacy B2–B4.
+var protocols = map[string]struct {
+	kind   string
+	budget int
+}{
+	"e1_strict": {"E1", 3}, "e1_bayes": {"E1", 3}, "e1_pyrca": {"E1", 3},
+	"e1_pair_12": {"E1", 2}, "e1_pair_13": {"E1", 2}, "e1_pair_23": {"E1", 2},
+	"e1_branch": {"E1", 2}, "e1_gain": {"E1", 2}, "e1_plan": {"E1", 2},
+	"e2_intent": {"E2", 1}, "e3_window_1": {"E3", 1}, "e3_window_2": {"E3", 2},
+}
+var legacyMethod = regexp.MustCompile("^(B[0-4]|full|adaptive|agent)$")
 var trialID = regexp.MustCompile(`^T[0-9]{1,30}$`)
 var simpleID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$`)
 
@@ -171,7 +183,13 @@ func (b *Workbench) diagnoses(w http.ResponseWriter, r *http.Request) {
 		if in.Method == "" {
 			in.Method = "adaptive"
 		}
-		if !regexp.MustCompile("^E[123]$").MatchString(in.Kind) || !regexp.MustCompile("^(B[0-4]|full|adaptive|agent)$").MatchString(in.Method) || in.Budget != nil && (*in.Budget < 0 || *in.Budget > 8) {
+		if protocol, ok := protocols[in.Method]; ok {
+			if in.Kind != protocol.kind || (in.Budget != nil && *in.Budget != protocol.budget) {
+				http.Error(w, "invalid diagnosis protocol", 400)
+				return
+			}
+			in.Budget = &protocol.budget
+		} else if !regexp.MustCompile("^E[123]$").MatchString(in.Kind) || !legacyMethod.MatchString(in.Method) || in.Budget != nil && (*in.Budget < 0 || *in.Budget > 8) {
 			http.Error(w, "invalid diagnosis options", 400)
 			return
 		}
@@ -227,6 +245,7 @@ func (b *Workbench) diagnoses(w http.ResponseWriter, r *http.Request) {
 				run.Report = result.Bytes()
 			} else {
 				run.Status = "failed"
+				run.Failure = result.code
 			}
 		}()
 		writeJSON(w, 202, run)
@@ -243,12 +262,13 @@ func (b *Workbench) diagnoses(w http.ResponseWriter, r *http.Request) {
 	if run.Status == "completed" {
 		// Recheck access even for cached reports after an index switch or grant expiry.
 		var previous, current struct {
-			SHA string `json:"sha256"`
+			SHA     string `json:"sha256"`
+			Context string `json:"context_sha256"`
 		}
 		b.mu.Unlock()
 		check := lookup(r.Context(), run.Trial, "alignments", nil, 3*time.Second)
 		b.mu.Lock()
-		if b.runs[run.ID] != run || check.code != 200 || json.Unmarshal(check.Bytes(), &current) != nil || json.Unmarshal(run.Report, &previous) != nil || previous.SHA != current.SHA {
+		if b.runs[run.ID] != run || check.code != 200 || json.Unmarshal(check.Bytes(), &current) != nil || json.Unmarshal(run.Report, &previous) != nil || previous.SHA == "" || previous.SHA != current.SHA || previous.Context != current.Context {
 			http.Error(w, "report expired", 403)
 			return
 		}

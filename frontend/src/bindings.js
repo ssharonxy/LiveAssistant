@@ -14,7 +14,7 @@ window.Bindings={async mount(){
     <button id="add-program">新增节目</button></div>
     <form id="bind"><div class="fields">
       <label>节目环节<select name="stage">${options(Object.entries(stages))}</select></label>
-      <label>设备 / 网口<select name="port" required>${options(ports)}</select></label>
+      <label>设备 / 接口<select name="port" required>${options(ports)}</select></label>
       <label>任务 / 会话 / 实例 / 来源 / 路径<select name="source" required>${options(available.map((v,i)=>[i,describe(v)]))}</select></label>
       <label>预期发送网卡（可选）<input name="expected" placeholder="例如 en0"></label>
     </div><button class="primary" ${!ports.length||!available.length?'disabled':''}>核实并绑定</button>

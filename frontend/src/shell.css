@@ -105,3 +105,10 @@ pre{overflow:auto;max-width:100%}
 .studio-space :is(i,span):nth-child(2){--band:#16a48e}
 .studio-space :is(i,span):nth-child(3){--band:#d77f32}
 .studio-space :is(i,span):nth-child(4){--band:#bbccd6}
+.cable-group{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:5px 0;max-width:630px}
+.cable-group small{margin:0 5px 0 0}
+.cable-group a{margin:0;border-radius:5px;padding:2px 7px;font-size:13px;background:#e5f5f0;overflow-wrap:anywhere}
+.cable-group[data-kind=video] a{background:#edf4ff;color:#225a9f}
+.cable-group[data-kind=audio] a{background:#f5efff;color:#7547a2}
+#jacks .fields{margin:6px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+#jacks [data-measure]{padding-top:10px;border-top:1px solid var(--line)}

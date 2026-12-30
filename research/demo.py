@@ -55,6 +55,7 @@ def trial(root, row, code, video=None):
             info["quality"][p]=dict(segments=1,gaps=[],status="test_pattern",video=True,audio=False)
     writer.seal()
     return dict(trial_id=row["trial_id"],session_id=row["session_id"],mode="MOCK",
+                root_cause=code if code.startswith("A") else None,
                 group={"A":"E1","V":"E2","L":"E3","N":"control"}[code[0]],verified=True,
                 outcome="normal" if code.startswith("N") else "triggered",bounds=truth,
                 identifiable=bool(truth),interval_s=[15,59] if code.startswith("L") else [30,40] if code[0]!="N" else None,

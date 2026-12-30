@@ -110,6 +110,9 @@ def evaluate(results,truth,dest):
             continue
         check(tid not in labels and l["session_id"]==planned[tid]["session_id"],"duplicate/foreign truth")
         labels[tid]=l
+    if spec.get("controlled"):
+        from e1_score import grade
+        return grade(results,truth,dest,spec,planned,labels,export)
     excluded=[]
     for tid,row in planned.items():
         l=labels.get(tid)
@@ -158,6 +161,11 @@ def evaluate(results,truth,dest):
                 unscored[(method,report.get("fallback","failed"))]+=1
                 continue
             check(report["trial_id"]==tid and report["sha256"]==planned[tid]["sha256"],"prediction identity mismatch")
+            if method in spec.get("protocols",{}):
+                fixed=spec["protocols"][method]
+                check(report["kind"]==kind==fixed["kind"] and report["method"]==method and
+                      report["budget"]==fixed["budget"] and report["query_count"]<=report["budget"] and
+                      report["context_sha256"]==planned[tid]["study_sha"], "invalid pilot report")
             sess=planned[tid]["session_id"]
             rec=dict(trial_id=tid,session=sess,kind=kind,method=method,mask=event["mask"],
                      ablation=event["ablation"],**score(l,report,kind))
@@ -168,6 +176,7 @@ def evaluate(results,truth,dest):
             for (k,m,h,a,s),rs in sorted(groups.items())]
     expected={(r["trial_id"],k,m,h,a) for r in planned.values() if not r.get("missing")
               for k in ("E1","E2","E3") for m in spec["methods"] for h in spec["masks"]
+              if spec.get("protocols",{}).get(m,{}).get("kind",k)==k
               for a in spec["ablations"] if a=="none" or m in ("agent","adaptive")}
     check(seen==expected,"incomplete prediction matrix")
     dest.mkdir(parents=True)

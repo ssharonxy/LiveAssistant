@@ -16,3 +16,4 @@
 details>summary{font-size:13px;cursor:pointer;color:#f4cb78;margin:18px 0}
 @media(max-width:850px){.side .nav a::first-letter{font-size:16px}.top{height:auto;gap:12px;flex-wrap:wrap}.side{min-width:54px}}
 #open-analysis{display:inline-block;padding:9px 14px;border-radius:8px;font-size:13px}
+#evidence-detail{white-space:pre-wrap;overflow-wrap:anywhere;max-height:20rem;overflow:auto;font-size:13px;padding:16px;background:#101c2c}

@@ -91,7 +91,7 @@ window.Studio=ui=>{
     const targets=all.filter(p=>s.selected.has(ref(p))&&p.mode!=='none');
     if(!targets.length)throw Error('请勾选本次规划的网口');
     const existing=new Set(plan.ports.map(ref));
-    const candidate={...plan,subnets:[subnet],ports:all.filter(p=>s.selected.has(ref(p))||existing.has(ref(p)))};
+    const candidate={...plan,subnets:[subnet],ports:all.filter(p=>p.mode!=='none'&&s.selected.has(ref(p))||existing.has(ref(p)))};
     for(const p of candidate.ports){
       if(p.mode==='gateway'&&!p.ip)p.ip=subnet.gateway;
       if(s.keepActual&&p.mode==='static'&&!p.locked&&!p.ip&&p.observed_ip&&s.selected.has(ref(p)))p.ip=p.observed_ip;
@@ -244,7 +244,12 @@ window.Studio=ui=>{
         const before=new Set(s.lastKeys);
         for(const input of $('template').querySelectorAll('input'))input.setCustomValidity('');
         if($('area').querySelector(':invalid'))return;
-        const groups=[...$('area').querySelectorAll('.template-row')].map((row,i)=>rowData(row,s.rows[i]));
+        const groups=[...$('area').querySelectorAll('.template-row')].map((row,i)=>{
+          const data=rowData(row,s.rows[i]);
+          const mode=row.querySelector('[name=mode]');
+          if(mode&&Interfaces.signalType(data.port))mode.value=data.mode='none';
+          return data;
+        });
         el.setCustomValidity(groups.reduce((n,r)=>n+r.count,0)>10000?'设备总数不能超过 10000 台':'');
         if(!el.checkValidity()){ui.message(el.validationMessage,'error');return}
         s.rows=groups;

@@ -241,7 +241,19 @@
     historyRev=0;offset=0;
     render();message(sample?'当前为示例，仅在本页预览。重新载入可退出示例。':notice,sample?'warn':'ok');
   }
+  // Expert edits and CSV imports must respect the same boundary as one-click planning.
+  function checkAddressable(candidate){
+    const jacks=new Map((db.devices||[]).flatMap(d=>(d.ports||[]).map(j=>[d.device_id+':'+j.port_id,j])));
+    for(const p of candidate.ports){
+      if(p.mode==='none')continue;
+      const jack=jacks.get(ref(p));
+      if(jack?.mode==='none'||!jack&&Interfaces.signalType(p.port_id)){
+        throw Error(label(p)+' 仅登记接线，不能分配 IP。请在设备清单中核对接口类型。');
+      }
+    }
+  }
   async function apply(p,id,selected){
+    checkAddressable(p);
     let data=await preview(p);
     const suggested=data.report.issues.find(i=>i.ref===id && i.normalized_cidr);
     if(suggested && $('form').elements.cidr){
@@ -362,11 +374,12 @@
       return before?(d.ports||[]).filter(j=>!ids.has(j.port_id)).map(j=>d.name+' / '+j.port_id):[];
     });
     if(!added.length&&!ports.length)return '';
-    return '<div class="ip-note">同步新增设备 '+added.length+' 台 · 已有设备新增网口 '+ports.length+' 个<br>'+
+    return '<div class="ip-note">同步新增设备 '+added.length+' 台 · 已有设备新增接口 '+ports.length+' 个<br>'+
       [...added.map(d=>d.name+' ('+d.device_id+')'),...ports].map(escape).join('、')+'</div>';
   }
   function review(data,next=null){
     if(!activity||sample||data.demo||topology||historyRev)throw Error('请先选择可编辑的活动');
+    checkAddressable(data.plan);
     const target=activity,revision=db.revision;
     if(!data.report.valid&&data.report.issues.some(i=>!i.warning&&i.code!=='PENDING'))throw Error('请先处理规划冲突。');
     modal('保存草案 · '+catalog.label(target),deviceDiff(data.devices||draftDevices)+formDiff(data.form,working()?.form)+diff(data.plan,working()?.plan||empty())+problems(data.report),
@@ -406,6 +419,7 @@
     return `<div class="ip-table"><h3>变更预览（${changes.length} 项）</h3><small>台账合计　新增 ${added}　更新 ${updated}　移除 ${removed}　未变 ${unchanged}</small>${changes.slice(0,200).map(t=>`<div class="ip-node">${escape(t)}</div>`).join('')}${changes.length>200?'仅列出前 200 项':''}</div>`;
   }
   function confirmPlan(){
+    checkAddressable(plan);
     if(g.demo&&!expert)throw Error('请退出示例后再确认。');
     if(typed())throw Error('本页手填 IP 尚未加入草案，请先核对。');
     modal('确认版本 · '+catalog.label(activity),deviceDiff(draftDevices)+formDiff(snapshot,db.current?.form)+diff(plan,db.current?.plan||empty())+input('author','操作员','','required maxlength="60"')+

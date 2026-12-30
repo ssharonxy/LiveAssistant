@@ -8,7 +8,7 @@
   async function get(path, signal) {
     const r = await window.agentRequest(path, {signal});
     if (!r.ok) {
-      throw new Error(({503:'证据服务不可用', 504:'证据查询超时', 413:'请缩小时间窗口'})[r.status] || 'HTTP ' + r.status);
+      throw new Error(({403:'试验授权已到期',404:'试验或链接不存在',400:'请检查时间窗和筛选条件',503:'证据服务不可用', 504:'证据查询超时', 413:'请缩小时间窗口'})[r.status] || 'HTTP ' + r.status);
     }
     if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error('请核对证据服务和 Agent 端口');
     return r.json().catch(()=>{throw Error('证据接口响应无效')});
@@ -33,20 +33,23 @@
   const link=new URLSearchParams(location.search);
   for(const k of ['start','end'])if(link.has(k+'_s'))el(k).value=link.get(k+'_s');
   const trial = el('trial'), status = el('evidence-status'), rows = el('evidence-rows'), more = el('more');
-  let request, cursor;
+  let request, cursor, pageStart=0;
+  const point=el('point-filter'),metric=el('metric-filter'),detailBox=el('evidence-detail');
+  for(const p of ['P1','P2','P3','A1','A2','A3','V0','V1','V2','D1','N1'])point.add(new Option(p,p));
   window.addEventListener('pagehide',()=>request?.abort());
   function reset() {
-    el("open-analysis").href="assistant.html";
+    el('open-analysis').removeAttribute('href');
     request?.abort();
     request = new AbortController();
     status.textContent = '正在查询…';
-    more.hidden = true;
+    more.hidden = el('previous').hidden = detailBox.hidden = true;detailBox.replaceChildren();
     rows.replaceChildren();el('media-info').replaceChildren();
     return request.signal;
   }
   function showError(e) { if (e.name !== 'AbortError') status.textContent = e.message; }
   async function list() {
     const signal = reset();
+    const preferred=trial.value||link.get('trial_id');
     trial.replaceChildren();
     try {
       let next = 0;
@@ -56,17 +59,21 @@
         for (const t of data.items) trial.add(new Option([modes[t.mode],t.session_id,t.trial_id].join(' · '),t.trial_id));
         next = data.next_cursor;
       } while (next != null);
-      if(link.has('trial_id'))trial.value=link.get('trial_id');
-      if (trial.value) query(); else status.textContent = '索引中暂无试验。';
+      if(preferred)trial.value=preferred;
+      if (trial.value) query(); else status.textContent = preferred?'试验不存在或授权已过期，请另选试验。':'索引中暂无试验。';
     } catch (e) { showError(e); }
   }
   async function query(offset = 0) {
     const signal = reset();
     if (!trial.value) { status.textContent = '请刷新试验清单'; return; }
+    const start=+el('start').value,end=+el('end').value;
+    if(start<0||end<=start||end-start>600){status.textContent='时间窗须大于 0 且不超过 600 秒';return;}
     const id = 'trials/' + encodeURIComponent(trial.value);
     const params = new URLSearchParams({start_s:el('start').value,end_s:el('end').value,cursor:offset,limit:100});
+    if(point.value)params.set('points',point.value);
+    if(metric.value.trim())params.set('metric',metric.value.trim());
     try {
-      const [detail, data] = await Promise.all([get(id,signal),get(id+'/evidence?'+params,signal)]);
+      const [detail, data] = await Promise.all([get(id,signal),get(id+'/timeline?'+params,signal)]);
       if (signal.aborted) return;
       if (detail.sha256 !== data.sha256 || detail.mode !== data.mode) throw new Error('索引已切换，请刷新清单');
       el('open-analysis').href='assistant.html?'+new URLSearchParams({trial_id:trial.value,start_s:el('start').value,end_s:el('end').value});
@@ -83,9 +90,16 @@
           box.append(node('span',summary.filter(Boolean).join(' · '),'value'));
         }
       }).catch(()=>{if(!signal.aborted)el('media-info').textContent='媒体详情暂不可用';});
-      if (data.items.length) table(rows,['试验秒','点位','指标','数值','有效性','来源','证据编号'],data.items.map(i =>
-        [i.trial_offset_s.toFixed(3), i.point_id, i.metric, i.value == null ? '—' : String(i.value)+' '+i.unit,
-          labels[i.validity], i.collector_id+' / '+i.source_id, i.evidence_id]));
+      function inspect(item){
+        const button=node('button',item.evidence_id);
+        button.onclick=()=>{detailBox.hidden=false;detailBox.textContent=JSON.stringify(item,null,2);};
+        return button;
+      }
+      if (data.items.length) table(rows,['内容秒','试验秒','点位','指标','数值','有效性','来源','证据编号'],data.items.map(i =>
+        [i.content_s?.toFixed(3)??'—',i.trial_offset_s.toFixed(3), i.point_id, i.metric, i.value == null ? '—' : String(i.value)+' '+i.unit,
+          labels[i.validity], i.collector_id+' / '+i.source_id, inspect(i)]));
+      else rows.textContent='该窗口与筛选条件下没有证据，请调整时间或筛选条件。';
+      pageStart=offset;el('previous').hidden=offset===0;
       cursor = data.next_cursor;
       more.hidden = cursor == null;
     } catch(e) { showError(e); }
@@ -93,6 +107,8 @@
   el('window-form').onsubmit = e => {e.preventDefault();query();};
   trial.onchange = () => query();
   for (const id of ['start','end']) el(id).oninput = () => {reset();status.textContent='时间范围已修改，请重新查询';};
+  for(const input of [point,metric])input.oninput=()=>{reset();status.textContent='筛选条件已修改，请重新查询';};
+  el('previous').onclick=()=>query(Math.max(0,pageStart-100));
   more.onclick = () => query(cursor);
   el('reload').onclick = list;
   list();

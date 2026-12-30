@@ -14,14 +14,17 @@
 <main class="content">
 <div id="notice" role="status"></div>
 <div class="toolbar"><a id="open-analysis" href="assistant.html">进入三路回放与诊断 →</a></div><section class="card observation" id="archive" data-view="archive">
-   <div class="agent-title"><h2>归档证据</h2><span class="muted">试验时间 · 秒</span></div>
+   <div class="agent-title"><h2>归档证据</h2><span class="muted">节目内容时间 · 秒（无映射时用试验秒）</span></div>
    <form id="window-form" class="toolbar">
     <select id="trial" class="field" aria-label="选择试验"></select>
     <label>起始 <input id="start" type="number" min="0" step="any" value="0" required class="field"></label>
     <label>结束 <input id="end" type="number" min="0" step="any" value="60" required class="field"></label>
+    <label>点位 <select id="point-filter" class="field"><option value="">全部</option></select></label>
+    <label>指标 <input id="metric-filter" class="field" placeholder="如 target_speech" maxlength="64"></label>
     <button class="primary">查询</button><button type="button" id="reload">刷新清单</button>
    </form>
    <div class="muted" id="evidence-status" role="status"></div><div id="media-info" class="toolbar"></div><div id="evidence-rows"></div>
-   <button id="more" hidden>下一页</button></section>
+   <pre id="evidence-detail" hidden></pre>
+   <button id="previous" hidden>上一页</button> <button id="more" hidden>下一页</button></section>
 </main>
 </body></html>

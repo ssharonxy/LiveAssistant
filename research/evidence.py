@@ -42,6 +42,7 @@ def ingest(db, root):
     require(re.fullmatch("S[0-9]+", sid) and re.fullmatch("T[0-9]+", tid))
     study_path = root / "study.json"
     info, times = None, {}
+    require(m["mode"]!="REPLAY" or study_path.exists())
     if study_path.exists():
         require(not study_path.is_symlink())
         checks = root/"checksums.json"
@@ -166,8 +167,10 @@ def query(con, url):
     else:
         result, args, sql = {}, [], "SELECT * FROM trials WHERE 1"
         if assessment.has_table(con,"studies"):
-            sql += """ AND NOT EXISTS (SELECT 1 FROM studies WHERE tid=trial_id AND mode='REPLAY' AND
-                julianday(json_extract(body,'$.authorized_until'))<=julianday('now'))"""
+            sql += """ AND (mode!='REPLAY' OR EXISTS (SELECT 1 FROM studies WHERE tid=trial_id AND
+                julianday(json_extract(body,'$.authorized_until'))>julianday('now')))"""
+        else:
+            sql += " AND mode!='REPLAY'"
         for k,col in (("mode","mode"), ("session","session_id")):
             if k in params:
                 sql += f" AND {col}=?"
@@ -188,6 +191,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with closing(sqlite3.connect(self.server.db.resolve().as_uri()+"?mode=ro", uri=True)) as con:
                 con.row_factory = sqlite3.Row
+                con.execute("BEGIN")  # Pin one read snapshot across identity, grants and evidence.
                 status, data = query(con, self.path)
         except PermissionError:
             status, data = 403, {"error":"expired"}

@@ -20,9 +20,27 @@
 <label>起始秒<input id="start" type="number" min="0" step=".01" value="0" required></label>
 <label>结束秒<input id="end" type="number" min="0" step=".01" value="60" required></label>
 <label>诊断对象<select id="kind"><option value="E1">E1 人声缺失</option><option value="E2">E2 画面差异</option><option value="E3">E3 延时增长</option><option value="">从问题识别</option></select></label>
-<label>方法<select id="method"><option value="adaptive">自适应规则</option><option value="agent">本机模型补查</option><option value="B0">B0 返看单点</option><option value="B1">B1 固定三点</option><option value="B2">B2 固定补查</option><option value="B3">B3 静态模型</option><option value="B4">B4 候选缩减</option><option value="full">全量参考</option></select></label>
+<label>方法<select id="method"><option value="adaptive">自适应规则</option><option value="agent">本机模型补查</option><option value="B0">B0 返看单点</option><option value="B1">B1 固定三点</option><option value="B2">B2 固定补查</option><option value="B3">B3 静态模型</option><option value="B4">B4 候选缩减</option><option value="full">全量参考</option>
+<optgroup label="E1 · 六点同证据">
+<option value="e1_strict" data-budget="3">严格相容规则</option>
+<option value="e1_bayes" data-budget="3">贝叶斯枚举</option>
+<option value="e1_pyrca" data-budget="3">PyRCA 贝叶斯网络</option>
+</optgroup><optgroup label="E1 · 两点选测">
+<option value="e1_pair_12" data-budget="2">固定 A1 + A2</option>
+<option value="e1_pair_13" data-budget="2">固定 A1 + A3</option>
+<option value="e1_pair_23" data-budget="2">固定 A2 + A3</option>
+<option value="e1_branch" data-budget="2">A2 分支树</option>
+<option value="e1_gain" data-budget="2">单位成本熵减</option>
+<option value="e1_plan" data-budget="2">可靠性两步前瞻</option>
+</optgroup><optgroup label="E2 · 节目意图">
+<option value="e2_intent" data-budget="1">节目意图与错源定位</option>
+</optgroup><optgroup label="E3 · 时延增长">
+<option value="e3_window_1" data-budget="1">30 秒趋势 · 补查一点</option>
+<option value="e3_window_2" data-budget="2">30 秒趋势 · 补查两点</option>
+</optgroup></select></label>
 <label>补查预算<input id="budget" type="number" min="0" max="8" value="3" required></label>
 <button class="primary" id="diagnose">运行诊断</button>
+<div class="wide muted" id="protocol" hidden>受控 E1 · 仅在应有发言且三主点同时缺失时比较四类原因。读数误差为假设值，遮蔽会减少可选点，失读仍计费。</div>
 <div class="wide"><input id="question" maxlength="300" placeholder="可选问题，例如这一段人声在哪两个观测点之间消失？" aria-label="诊断问题"></div>
 <details class="wide"><summary>遮蔽观测点 · 仅作用于本次推理</summary><div id="mask"></div></details>
 </section></form>
