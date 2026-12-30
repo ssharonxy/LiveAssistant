@@ -1,0 +1,15 @@
+原始位置	归并键	候选题名	合并库ID	匹配条件	合并库DOI	判读
+a04#2	10.1080/08839514.2012.629840	A PUBLIC AUDIO IDENTIFICATION EVALUATION FRAMEWORK FOR BROADCAST MONITORING	C53	DOI+题名	10.1080/08839514.2012.629840	版本或载体待辨，不直接删除
+rela05#6	10.1109/ants.2008.4937772	An overlay architecture for fault diagnosis in video delivery networks	C09	DOI+题名	10.1109/ants.2008.4937772	版本或载体待辨，不直接删除
+rela04#4	10.1145/1114223.1114238	Audio-based radio and TV broadcast monitoring	C16	DOI+题名	10.1145/1114223.1114238	版本或载体待辨，不直接删除
+z02#1	10.5281/zenodo.7372162	BAF: An audio fingerprinting dataset for broadcast monitoring	N09	题名	10.5281/zenodo.6868082	版本或载体待辨，不直接删除
+d02#2,z02#2	10.5281/zenodo.6868083	BAF: an audio fingerprinting dataset for broadcast monitoring	N09	题名	10.5281/zenodo.6868082	版本或载体待辨，不直接删除
+a07#3	10.5281/zenodo.19679136	Beyond Monitoring: Intent-Based AI Orchestration for Media over IP Networks	D16	题名	10.5281/zenodo.19679137	版本或载体待辨，不直接删除
+a04#6,x07#1	10.1007/s11042-025-21080-x	Enhanced television broadcast monitoring with source separation-assisted audio fingerprinting: A case study	N07	DOI+题名	10.1007/s11042-025-21080-x	版本或载体待辨，不直接删除
+pcheck7#1,x04#1	10.5594/m00537	Fault Diagnosis in the Digital Studio	D11	题名	10.5594/j02803	版本或载体待辨，不直接删除
+rela05#7	10.5821/dissertation-2117-114613	Identifying and diagnosing video streaming performance issues	C51	DOI+题名	10.5821/dissertation-2117-114613	版本或载体待辨，不直接删除
+d03#13,ddd06#2,x13#4	10.5281/zenodo.19369405	Sport-ROI: A Live Sports Dataset for Subjective Quality Assessment of Semantically-Driven Video Coding	D27	题名	10.5281/zenodo.19369406	版本或载体待辨，不直接删除
+v05#14,v05#15,xv07#9,xv07#10	一种iptv业务直播链路的自动故障定位方法及其系统	一种IPTV业务直播链路的自动故障定位方法及其系统	P09	题名		版本或载体待辨，不直接删除
+v07#20,vvv04#1	10.16311/j.audioe.2025.12.009	基于声源追踪算法的广播电视播出故障快速定位系统	C47	DOI+题名	10.16311/j.audioe.2025.12.009	版本或载体待辨，不直接删除
+c10#48	10.69979/3041-0673.25.05.017	电子工程与广播电视领域安全播出监测技术研究综述	C23	DOI+题名	10.69979/3041-0673.25.05.017	版本或载体待辨，不直接删除
+xv03#1	10.16311/j.audioe.2026.08.029	面向音视频一致性监测的广播电视播出异常预警系统设计	C42	DOI+题名	10.16311/j.audioe.2026.08.029	版本或载体待辨，不直接删除

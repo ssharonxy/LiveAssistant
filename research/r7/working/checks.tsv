@@ -1,0 +1,18 @@
+日期	对象	检索键或原表位置	核查入口	证据定位与等级	核查结果	限制与待核
+2026-12-30	D01	aa14#1 / 10.1109/NNICE61279.2024.10499089	https://ieeexplore.ieee.org/document/10499089	六轮索引摘要，IEEE 返回验证页	电视台历史异常图像与监视墙节点诊断	全文及工单未核，不能把 D02 样本数移给 D01
+2026-12-30	D01	论文全题名 + Zhang full text	https://www.researchgate.net/publication/380025618_Method_for_Fault_Diagnosis_and_Location_of_Television_Broadcasting_Based_on_Computer_Vision	Request PDF	本次未取得正文	未联系作者
+2026-12-30	D02	pcheck5#1 / CN117241007A	https://patents.google.com/patent/CN117241007A/zh	公开文本实施例 S1、S3–S5，权1、6	1000 幅异常图像分为训练 800 和验证 200，按节点识别并关联播出流，区分主备通道	图像数不等于独立事件数。未核逐例同步媒体、独立原因真值及与 D01 的数据重叠
+2026-12-30	D02-前引	D02 Citations 中的广电相关条目	https://patents.google.com/patent/CN114205667A/zh	原页引证表，目标页未取得	江苏省广播电视总台，异态画面识别与故障分析	仅引用关系，待核原案与家族
+2026-12-30	D02-后引	D02 Cited By	https://patents.google.com/patent/CN118354127A/zh	原页被引表，目标页未取得	主备视频通道自动优选	不推定样本共享
+2026-12-30	P06	广播电视播出异态画面 故障分析系统 / 第三轮专利版本与权项	https://patents.google.com/patent/CN114979780B/zh	授权文本摘要与旧库 P06 对照	主备比对与进一步交叉核验已有先例	旧条目，不新增
+2026-12-30	D03	CineFault-DG CineVP-QA Xu 3710241	https://ieeexplore.ieee.org/abstract/document/11595533	IEEE 期刊摘要及卷页，14 卷 115112–115125	公开样本图像生成 1920 个短片	构造协议不同于成套数据发布
+2026-12-30	D03	CineFault-DG CineVP-QA PDF	https://www.researchgate.net/publication/408532235_CineFault-DG_Domain-Generalized_Multimodal_Fault_Diagnosis_for_Quality_Control_in_Virtual_Film_Production	公开全文稿，表4、图5、局限段、Data Availability，稿内 DOI 占位	14 条 YouTube-UGC 视频生成 420 片段。当前聚焦视觉故障。文中称特征表、脚本与结果随投稿提供	稿件与终版需逐项对照。未取得附加文件，不能推定公众可下载或可再分发
+2026-12-30	D03	"CineVP-QA" site:github.com OR site:zenodo.org OR site:huggingface.co OR site:dataport.ieee.org	https://doi.org/10.1109/ACCESS.2026.3710241	公开网络检索及 supplementary 检索	本次返回未确认独立发布入口	不等同各库直检或不存在，仍需核刊方附件
+2026-12-30	D30	vv07#1 / 广播电视演播室网络化音频系统可靠性优化研究 王娴婷 / 10.16280/j.videoe.2026.10.060	https://www.cqvip.com/doc/journal/7204928742	本地逐条命中摘要，维普及 DOI 本轮未取正文	摘要称单平面失效未造成可闻中断，保护与节目影响应分列	平台构成、逐轮日志、独立监听、原始样本待核
+2026-12-30	D12	aa14#2 / 10.1007/978-981-97-0827-7_11	https://link.springer.com/chapter/10.1007/978-981-97-0827-7_11	出版方摘要、参考文献及机构，123–132 页，ICAI 2023，2024-03-01 在线	全省多台站并发图像巡检	订阅预览，未确认同一事件串行多点及故障标签
+2026-12-30	候选-2011	relaa14n1#5 / A service-oriented fault monitor	https://doi.org/10.1145/2037296.2037320	本地摘要及引文关系 W4392307356 至 W2141065891	频道缺声与设备映射	来源为 D12 索引推荐，不是直接引文。与 GLANCE 样本关系未证
+2026-12-30	候选-2021	zzz01#1 / service-oriented fault monitor audio broadcasting	https://www.mdpi.com/2076-3417/11/2/669	期刊正文 §4.2、§5	从观众感知的频道缺声回查设备，原型由五位技术人员做可用性评价	无法据此确认目标说话人、同事件媒体及独立根因真值。一般候选应补筛
+2026-12-30	N10	RCAEval	https://github.com/phamquiluan/RCAEval	作者仓库 File Structure、License	可借鉴事件分组。目录名含服务与故障，注入时间单存	避免将含答案的路径交给推断端，不复用为制作链根因
+2026-12-30	N10	RCAEval GitHub 至 Hugging Face	https://huggingface.co/datasets/phamquiluan/RCAEval	实际预览索引行和字段，数据卡 MIT	735 行，case、root_cause_service、fault、inject_time 可见	仅预览索引，未取整包。盲测另编中性编号
+2026-12-30	N10	RCAEval GitHub 至 Zenodo	https://zenodo.org/records/14590730	版本 v2 记录、文件及许可栏 CC BY 4.0	735 例，登记许可与 Hugging Face 展示有差异	按载体登记许可，不推断跨版本适用性
+2026-12-30	基线	筛选分层.tsv 全部交叉候选 × 233 个 RIS ID	overlap.tsv	归并键为 DOI 时忽略大小写比较，或题名 NFKC、casefold、去除非单词字符后相同	322 行中 14 行命中，其中 8 行 DOI 也相同	只提示复查，不直接扣除或重计。8 条缺题名另列待核。sources.tsv 仅标识源文件版本
