@@ -9,7 +9,8 @@ const html=read('assistant.html');
 const methods=[...html.matchAll(/<option value="(e[123]_\w+)" data-budget="(\d)"/g)]
   .map(([,value,budget])=>({value,dataset:{budget}}));
 
-function controller(){
+function controller(savedJob){
+  const downloads=[];
   class Element {
     value='';children=[];textContent='';
     append(...v){this.children.push(...v)}
@@ -20,19 +21,24 @@ function controller(){
     querySelectorAll(q){return q==='[data-budget]'?methods:[]}
     setAttribute(){}
     pause(){}
+    click(){downloads.push({name:this.download,blob:require('node:buffer').resolveObjectURL(this.href)})}
   }
   const el=Object.fromEntries([...html.matchAll(/ id="([\w-]+)"/g)].map(([,id])=>[id,Object.assign(new Element(),{id})]));
   for(const [k,value] of Object.entries({kind:'E1',method:'adaptive',budget:'3',start:'30',end:'40'}))el[k].value=value;
   const location=new URL('http://localhost/assistant.html?trial_id=T1031');
-  const env={URL,URLSearchParams,AbortController,location,cancelAnimationFrame(){},
+  if(savedJob)location.searchParams.set('run_id',savedJob.run_id);
+  const env={URL,URLSearchParams,AbortController,Blob,location,cancelAnimationFrame(){},
+    setTimeout(fn){fn()},
     history:{replaceState(a,b,url){location.href=url.href}},
     Option:class {constructor(label,value){this.value=value}},
     document:{getElementById:k=>el[k],createElement:()=>new Element(),querySelectorAll:()=>[],addEventListener(){}},
     window:{agentRequest:async (p,{body})=>{
-      const item={trial_id:'T1031',sha256:'test',context_sha256:'ctx',mode:'MOCK'};
+      const item={trial_id:'T1031',sha256:savedJob?.report.sha256??'test',
+        context_sha256:savedJob?.report.context_sha256??'ctx',mode:'MOCK'};
       let data;
       if(p.startsWith('trials?'))data={items:[item]};
       else if(p.includes('/alignments'))data={...item,quality:{},clips:[],anchors:[]};
+      else if(savedJob && p==='diagnoses/'+savedJob.run_id)data=savedJob;
       else if(p.endsWith('/review'))data={persisted:true,review:JSON.parse(body)};
       else {
         const opts=JSON.parse(body);
@@ -43,7 +49,37 @@ function controller(){
       return Response.json(data);
     }}};
   vm.runInNewContext(read('study.js'),env);
-  return {el,location,change:(k,value)=>{el[k].value=value;el.analysis.onchange({target:el[k]})}};
+  return {el,location,downloads,change:(k,value)=>{el[k].value=value;el.analysis.onchange({target:el[k]})}};
+}
+
+if(process.env.TEST_PYRCA_REPORT){
+  test('restore a real MOCK PyRCA report, refresh reviews and reject stale exports',async()=>{
+    const report=JSON.parse(fs.readFileSync(process.env.TEST_PYRCA_REPORT,'utf8'));
+    assert.equal(report.mode,'MOCK');
+    assert.equal(report.trial_id,'T1031');
+    assert.equal(report.model_executed,true);
+    assert.equal(report.actual_method,'e1_pyrca');
+    assert.deepEqual(report.causes,['A02']);
+    const job={trial_id:report.trial_id,run_id:'R101',status:'completed',report,
+      reviews:['confirm','reject','retest'].map(decision=>({operator:'mock',decision,note:''}))};
+    const {el,downloads,location}=controller(job);
+    await new Promise(setImmediate);
+    assert.equal(location.searchParams.get('run_id'),job.run_id);
+    assert.match(el['review-state'].textContent,/3 次复核/);
+    assert.equal(el.method.value,'e1_pyrca');
+    assert.equal(el.budget.readOnly,true);
+    assert.equal(el.result.children.filter(n=>n.className==='posterior').length,4);
+    assert.equal(el.download.disabled,false);
+    job.reviews.push({operator:'second',decision:'retest',note:''});
+    await el.download.onclick();
+    assert.equal(downloads.length,1);
+    assert.equal(downloads[0].name,'T1031-R101.json');
+    assert.deepEqual(JSON.parse(await downloads[0].blob.text()),job);
+    job.report.context_sha256='changed';
+    await el.download.onclick();
+    assert.match(el.status.textContent,/失效/);
+    assert.equal(downloads.length,1);
+  });
 }
 
 test('E1 budgets, review state and stale result invalidation',async()=>{

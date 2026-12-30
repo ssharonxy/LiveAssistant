@@ -4,6 +4,7 @@ Reads only public evidence and predictions. Never reads the independent labels.
 import argparse
 from contextlib import closing
 import json
+from math import isclose
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -30,6 +31,21 @@ def stable(report):
     return result
 
 
+def equivalent(left, right):
+    """Only successful PyRCA scores can vary with floating-point reduction order."""
+    a, b = stable(left), stable(right)
+    if all(r.get("actual_method") == "e1_pyrca" and r.get("model_executed") is True
+           and not r.get("fallback") for r in (a, b)):
+        x, y = a.pop("scores", None), b.pop("scores", None)
+        if not all(isinstance(scores, dict) and scores.keys() == set(benchmark.e1.ROOTS)
+                   and all(type(v) in (int, float) and 0 <= v <= 1 for v in scores.values())
+                   for scores in (x, y)):
+            return False
+        if not all(isclose(x[k], y[k], rel_tol=0, abs_tol=1e-12) for k in x):
+            return False
+    return a == b
+
+
 def query(con,tid,kind,a,b,hide="",method="adaptive",budget=None):
     args=dict(kind=kind,start_s=a,end_s=b,hide=hide,method=method)
     if budget is not None:
@@ -45,7 +61,7 @@ def check_export(con,job):
     check(report["method"] not in ("agent","B3"),"only deterministic runs can be compared")
     actual=query(con,job["trial_id"],report["kind"],*report["window_s"],",".join(report["masked"]),
                  report["method"],report["budget"])
-    check(stable(report)==stable(actual),"export differs from the local replay")
+    check(equivalent(report,actual),"export differs from the local replay")
 
 
 def run(root,exports):
@@ -68,7 +84,7 @@ def run(root,exports):
                         continue
                     r=item["report"]
                     result=query(con,item["trial_id"],"E1",*r["window_s"],method=item["method"])
-                    check(stable(result)==stable(r),f"API mismatch on {item['trial_id']} / {item['method']}")
+                    check(equivalent(result,r),f"API mismatch on {item['trial_id']} / {item['method']}")
                     count+=1
         check(count==72*len(benchmark.e1.METHODS),"incomplete MOCK matrix")
         for file in exports:

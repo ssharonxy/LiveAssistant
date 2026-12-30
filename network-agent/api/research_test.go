@@ -140,6 +140,34 @@ print(json.dumps(data))`, r.URL.RequestURI())
 	if err != nil || bytes.Count(data, []byte("\n")) != 3 {
 		t.Fatal(err)
 	}
+	if os.Getenv("TEST_REAL_PYRCA") == "1" {
+		t.Run("PyRCA", func(t *testing.T) {
+			w := call(s, "POST", "diagnoses", `{"trial_id":"T1031","method":"e1_pyrca","question":"人声缺失吗","start_s":30,"end_s":40}`)
+			var job diagnosis
+			if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &job) != nil || job.Status != "running" {
+				t.Fatal(w)
+			}
+			b.wg.Wait()
+			w = call(s, "GET", "diagnoses/"+job.ID, "")
+			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &job) != nil || job.Status != "completed" {
+				t.Fatal(w)
+			}
+			var result struct {
+				Actual   string `json:"actual_method"`
+				Executed bool   `json:"model_executed"`
+				Count    int    `json:"query_count"`
+				Fallback string
+				Causes   []string
+				Scores   map[string]float64
+			}
+			if json.Unmarshal(job.Report, &result) != nil || result.Actual != "e1_pyrca" || !result.Executed ||
+				result.Fallback != "" || result.Count != 3 || len(result.Scores) != 4 ||
+				strings.Join(result.Causes, ",") != "A02" || result.Scores["A02"] <= 0.8 {
+				t.Fatal(string(job.Report))
+			}
+			t.Logf("T1031: %s, reads=%d, scores=%v", result.Actual, result.Count, result.Scores)
+		})
+	}
 }
 
 func TestLabMockLifecycle(t *testing.T) {
