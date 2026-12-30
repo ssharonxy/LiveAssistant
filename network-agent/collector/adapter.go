@@ -10,9 +10,10 @@ import (
 )
 
 type Reading struct {
-	ApplicationInterface string         `json:"application_interface,omitempty"`
-	RouteInterface       string         `json:"route_interface,omitempty"`
-	Values               map[string]any `json:"values"`
+	Details              map[string]string `json:"details,omitempty"`
+	ApplicationInterface string            `json:"application_interface,omitempty"`
+	RouteInterface       string            `json:"route_interface,omitempty"`
+	Values               map[string]any    `json:"values"`
 	// A missing metric can fail independently of the rest of the sample.
 	Missing  map[string]string `json:"missing,omitempty"`
 	Status   string            `json:"validity"`
@@ -36,6 +37,12 @@ func failure(status string) Reading { return Reading{Status: status, Values: map
 
 func newAdapter(s Source, selected func(string) bool) Adapter {
 	switch s.Kind {
+	case "bmd_camera", "hyperdeck", "kiloview_dxx":
+		return newRESTDevice(s)
+	case "dm3_osc":
+		return newMixer(s)
+	case "atem_sdk":
+		return newSwitcher(s)
 	case "network", "gateway":
 		return newNetwork(s, selected)
 	case "ping":

@@ -1,0 +1,14 @@
+{
+  "purpose":"field","session_id":"S8306","trial_id":"T8306","collector_id":"studio8306",
+  "mode":"LIVE","graph_rev":"replace_route","stream_session_id":"replace_session",
+  "output_dir":"/replace/private/observations","clock_source":"replace_measured_clock",
+  "clock_error_ms":null,"authorized_until":"2000-01-01T00:00:00Z",
+  "sources":[
+    {"source_id":"switcher","point_id":"P1","adapter":"atem_sdk","boundary":"me1","target_ip":"192.0.2.10","interval_s":10,"verified":false},
+    {"source_id":"mixer","point_id":"A2","adapter":"dm3_osc","boundary":"scene_only","target_ip":"192.0.2.11","interval_s":5,"verified":false},
+    {"source_id":"cam1","point_id":"V1","adapter":"bmd_camera","boundary":"camera","device_url":"https://192.0.2.12:443","interval_s":10,"verified":false},
+    {"source_id":"cam2","point_id":"V1","adapter":"bmd_camera","boundary":"camera","device_url":"https://192.0.2.13:443","interval_s":10,"verified":false},
+    {"source_id":"deck","point_id":"P1","adapter":"hyperdeck","boundary":"record_copy","device_url":"http://192.0.2.14:80","interval_s":10,"verified":false},
+    {"source_id":"decoder","point_id":"V2","adapter":"kiloview_dxx","boundary":"decoder","device_url":"http://192.0.2.15:80","password_env":"LIVEASSISTANT_KILOVIEW_8306","interval_s":10,"verified":false}
+  ]
+}

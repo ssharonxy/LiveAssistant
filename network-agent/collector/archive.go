@@ -36,6 +36,7 @@ func begin(c Config, sources []Source) (*recording, error) {
 		s := &safe[i]
 		s.File = ""
 		s.URL = ""
+		s.DeviceURL = ""
 		s.PasswordEnv = ""
 		s.Target = ""
 	}

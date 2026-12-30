@@ -48,7 +48,7 @@ window.Bindings={async mount(){
     try{
       const items=list??(await api('ipam/links?settings=1')).agents;
       $('source-info').innerHTML=(items||[]).map(a=>`<h3>${esc(a.trial_id)} / ${esc(a.collector_id)} · ${esc(a.phase)} · 心跳 ${a.heartbeat.startsWith('0001')?'—':new Date(a.heartbeat).toLocaleTimeString()}</h3>
-        ${a.sources.map(s=>`<p>${esc(s.source_id)} · ${esc(s.adapter)} · ${esc(s.boundary)} · ${s.verified?'已核实':'未核实'} · ${esc(s.latest.validity)} · 失败 ${s.failed_samples} · 漏采 ${s.missed_intervals} · ${esc(JSON.stringify(s.latest.missing||{}))}</p>`).join('')}`).join('')||'暂无现场采集实例';
+        ${a.sources.map(s=>window.deviceReading(a,s)||`<p>${esc(s.source_id)} · ${esc(s.adapter)} · ${esc(s.boundary)} · ${s.verified?'已核实':'未核实'} · ${esc(s.latest.validity)} · 失败 ${s.failed_samples} · 漏采 ${s.missed_intervals} · ${esc(JSON.stringify(s.latest.missing||{}))}</p>`).join('')}`).join('')||'暂无现场采集实例';
     }catch(e){$('source-info').textContent=e.message}
     timer=setTimeout(refresh,4000);
   }

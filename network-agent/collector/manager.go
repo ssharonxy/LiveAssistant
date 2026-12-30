@@ -60,6 +60,7 @@ func New(c Config, selected func(string) bool) *Manager {
 		m.adapters = append(m.adapters, a)
 		s.File = ""
 		s.URL = ""
+		s.DeviceURL = ""
 		s.PasswordEnv = ""
 		s.Target = ""
 		m.status.Sources = append(m.status.Sources, State{Source: s, Units: a.Units(), Latest: Sample{Reading: failure("unknown")}})

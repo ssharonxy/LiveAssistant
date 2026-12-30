@@ -42,6 +42,7 @@ type Config struct {
 }
 
 type Source struct {
+	DeviceURL   string            `json:"device_url,omitempty"`
 	ID          string            `json:"source_id"`
 	Point       string            `json:"point_id"`
 	Kind        string            `json:"adapter"`
@@ -141,7 +142,14 @@ func (c *Config) validate() error {
 				return errors.New("invalid metric or unit")
 			}
 		}
+		if s.DeviceURL != "" && !restDevice(s.Kind) {
+			return errors.New("unexpected device URL")
+		}
 		switch s.Kind {
+		case "bmd_camera", "hyperdeck", "kiloview_dxx", "dm3_osc", "atem_sdk":
+			if err := validateDevice(*s); err != nil {
+				return fmt.Errorf("source %d: %w", i, err)
+			}
 		case "network", "gateway", "ping":
 			if s.Point != "N1" || !identifier.MatchString(s.Interface) {
 				return errors.New("N1 interface required")
