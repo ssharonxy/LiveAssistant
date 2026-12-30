@@ -16,6 +16,7 @@ import (
 
 	"github.com/liveassistant/network-agent/api"
 	"github.com/liveassistant/network-agent/collector"
+	"github.com/liveassistant/network-agent/internal/reporting"
 	"github.com/liveassistant/network-agent/network"
 	"github.com/liveassistant/network-agent/storage"
 )
@@ -38,7 +39,12 @@ func run() error {
 	staticDir := flag.String("static", "../frontend/src", "frontend static directory")
 	settingsPath := flag.String("settings", "", "settings file path")
 	interval := flag.Duration("poll-interval", 5*time.Second, "network snapshot polling interval")
+	hubFile := flag.String("hub-config", "", "private center mTLS configuration")
+	reportFile := flag.String("report-config", "", "private headless field reporting configuration")
 	flag.Parse()
+	if *hubFile != "" && *headless || *reportFile != "" && !*headless {
+		return errors.New("use -hub-config with the local UI or -report-config with -record and -headless")
+	}
 	ap, err := netip.ParseAddrPort(*addr)
 	if err != nil || !ap.Addr().IsLoopback() {
 		return errors.New("a loopback IP:port is required")
@@ -67,6 +73,7 @@ func run() error {
 		ctx, cancel = context.WithTimeout(ctx, *duration)
 		defer cancel()
 	}
+	check := func(path string) error { return checkOutput(staticPath, collector.Config{Root: path}) }
 	if *config != "" {
 		cfg, err := collector.Load(*config)
 		if err != nil {
@@ -84,9 +91,29 @@ func run() error {
 		logger.Info("trial configured", "collector", cfg.ID, "trial", cfg.Trial, "mode", cfg.Mode)
 	}
 	if *headless {
-		return server.Collector.Run(ctx)
+		if *reportFile == "" {
+			return server.Collector.Run(ctx)
+		}
+		st := server.Collector.Status()
+		if st.Mode != "LIVE" || st.Purpose != "field" {
+			return errors.New("reporting requires a LIVE field collector")
+		}
+		reporter, err := reporting.NewReporter(*reportFile, check)
+		if err != nil {
+			return err
+		}
+		child, cancel := context.WithCancel(ctx)
+		finished := make(chan struct{})
+		go func() {
+			defer close(finished)
+			reporter.Run(child, server.Collector, func(e error) { logger.Warn("field reporting unavailable", "error", e) })
+		}()
+		err = server.Collector.Run(child)
+		cancel()
+		<-finished
+		return err
 	}
-	check := func(path string) error { return checkOutput(staticPath, collector.Config{Root: path}) }
+
 	activities := filepath.Join(filepath.Dir(*settingsPath), "activities.json")
 	if settings := filepath.Clean(*settingsPath); settings == activities || settings == activities+".lock" || check(activities) != nil ||
 		settings == server.IPAM.Path || settings == server.IPAM.Path+".lock" || check(server.IPAM.Path) != nil || check(*settingsPath) != nil {
@@ -112,8 +139,24 @@ func run() error {
 		return err
 	}
 	defer listener.Close()
+	done := make(chan error, 2)
+	if *hubFile != "" {
+		hub, e := reporting.NewHub(*hubFile, check)
+		if e != nil {
+			return e
+		}
+		inlet, e := net.Listen("tcp", hub.Addr)
+		if e != nil {
+			return e
+		}
+		defer inlet.Close()
+		defer hub.Close()
+		server.Remote = hub.Registry
+		go func() { done <- hub.Serve(inlet) }()
+		logger.Info("field status listener", "address", hub.Addr)
+	}
 	h := &http.Server{Handler: server.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
-	done := make(chan error, 1)
+
 	go func() { done <- h.Serve(listener) }()
 	logger.Info("network agent listening", "address", listener.Addr())
 	go watch(ctx, server, *interval, logger)

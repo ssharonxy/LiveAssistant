@@ -21,6 +21,7 @@ type Run struct {
 	Created time.Time       `json:"created_at"`
 	Reviews []Review        `json:"reviews,omitempty"`
 }
+
 type Review struct {
 	Decision string `json:"decision"`
 	Operator string `json:"operator"`
@@ -40,7 +41,9 @@ type Evidence interface {
 	Assess(context.Context, string, url.Values) (json.RawMessage, int)
 	Alignment(context.Context, string) (json.RawMessage, error)
 }
+
 type Journal interface{ Append(Run, Review) error }
+
 type Service struct {
 	ctx     context.Context
 	reader  Evidence
@@ -57,8 +60,11 @@ type Service struct {
 func New(ctx context.Context, reader Evidence, journal Journal, now func() time.Time) *Service {
 	return &Service{ctx: ctx, reader: reader, journal: journal, now: now, runs: make(map[string]*Run)}
 }
-func (b *Service) Wait()  { b.wg.Wait() }
+
+func (b *Service) Wait() { b.wg.Wait() }
+
 func (b *Service) Close() { b.mu.Lock(); b.closed = true; b.mu.Unlock(); b.Wait() }
+
 func (b *Service) Start(in Input) (Run, error) {
 	q, err := in.Query()
 	if err != nil {
@@ -114,6 +120,7 @@ func (b *Service) Start(in Input) (Run, error) {
 
 	return snapshot, nil
 }
+
 func (b *Service) current(id string) *Run {
 	r := b.runs[id]
 	if r == nil || b.now().Sub(r.Created) > 30*time.Minute {
@@ -149,6 +156,7 @@ func (b *Service) Get(ctx context.Context, id string) (Run, error) {
 	}
 	return view, nil
 }
+
 func (b *Service) Review(ctx context.Context, id string, v Review) (bool, error) {
 	view, err := b.Get(ctx, id)
 	if err != nil {

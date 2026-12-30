@@ -164,6 +164,7 @@ func (s *Server) planning(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, result)
 }
+
 func planResponse(w http.ResponseWriter, db ipam.State, report ipam.Report) {
 	response := map[string]any{"revision": db.Revision, "devices": db.Devices(), "draft": db.Draft, "current": db.Current(), "report": report}
 	if db.Draft != nil {
@@ -175,6 +176,7 @@ func planResponse(w http.ResponseWriter, db ipam.State, report ipam.Report) {
 	}
 	writeJSON(w, 200, response)
 }
+
 func servePlan(w http.ResponseWriter, r *http.Request, path string, db ipam.State, local []string) {
 	if path == "plan" || path == "inventory" {
 		planResponse(w, db, db.Report(db.Working(), local))

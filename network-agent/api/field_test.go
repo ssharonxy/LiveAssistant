@@ -3,12 +3,12 @@ package api
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/liveassistant/network-agent/internal/field"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/liveassistant/network-agent/collector"
+	"github.com/liveassistant/network-agent/internal/field"
 	"github.com/liveassistant/network-agent/ipam"
 )
 
@@ -49,6 +49,7 @@ func TestFieldRecordsAndInventory(t *testing.T) {
 		t.Fatal("manual note changed verdict")
 	}
 }
+
 func TestExplicitSelectionMode(t *testing.T) {
 	s := newTestServer(t)
 	for _, v := range []struct {

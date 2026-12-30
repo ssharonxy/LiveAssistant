@@ -6,19 +6,18 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/liveassistant/network-agent/internal/diagnosis"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
-
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/liveassistant/network-agent/collector"
+	"github.com/liveassistant/network-agent/internal/diagnosis"
 	"github.com/liveassistant/network-agent/media"
 )
 
@@ -49,6 +48,7 @@ func NewWorkbench(archive, reviews string) *Workbench {
 	b.diagnosis = diagnosis.New(ctx, b, journal, func() time.Time { return b.now() })
 	return b
 }
+
 func (b *Workbench) Close() {
 	b.mu.Lock()
 	b.closed = true
@@ -74,8 +74,10 @@ type response struct {
 	code int
 }
 
-func (r *response) Header() http.Header  { return http.Header{} }
+func (r *response) Header() http.Header { return http.Header{} }
+
 func (r *response) WriteHeader(code int) { r.code = code }
+
 func (b *Workbench) lookup(ctx context.Context, tid, route string, q url.Values, timeout time.Duration) *response {
 	local, _ := http.NewRequestWithContext(ctx, "GET", "http://localhost/api/v1/trials/"+tid+"/"+route+"?"+q.Encode(), nil)
 	out := &response{}
@@ -84,6 +86,7 @@ func (b *Workbench) lookup(ctx context.Context, tid, route string, q url.Values,
 	proxy(out, local, &client)
 	return out
 }
+
 func (b *Workbench) clip(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" && r.Method != "HEAD" {
 		http.Error(w, "read only", 405)

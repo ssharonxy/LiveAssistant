@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/liveassistant/network-agent/internal/monitor"
 	"io"
 	"log/slog"
 	"net"
@@ -20,12 +19,16 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/liveassistant/network-agent/collector"
+	"github.com/liveassistant/network-agent/internal/monitor"
 	"github.com/liveassistant/network-agent/ipam"
 	"github.com/liveassistant/network-agent/network"
 	"github.com/liveassistant/network-agent/storage"
 )
 
+type StatusReader interface{ Statuses() []collector.Status }
+
 type Server struct {
+	Remote          StatusReader
 	IPAM            *ipam.Store
 	Workbench       *Workbench
 	Interfaces      network.InterfaceManager
@@ -79,6 +82,7 @@ func NewServer(interfaces network.InterfaceManager, routes network.RouteManager,
 func (s *Server) Selected(id string) bool {
 	return s.Scope.Selected(id)
 }
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	bench := s.Workbench

@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/liveassistant/network-agent/internal/diagnosis"
 	"io"
 	"net/http"
 	"os"
@@ -12,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/liveassistant/network-agent/internal/diagnosis"
 )
 
 func TestProfilesAndLimits(t *testing.T) {

@@ -2,12 +2,12 @@ package api
 
 import (
 	"errors"
-	"github.com/liveassistant/network-agent/internal/field"
 	"io"
 	"net/http"
 	"time"
 
 	"github.com/liveassistant/network-agent/collector"
+	"github.com/liveassistant/network-agent/internal/field"
 	"github.com/liveassistant/network-agent/ipam"
 )
 
@@ -47,8 +47,27 @@ func (s *Server) fieldAgents(configured bool) []collector.Status {
 			}
 		}
 	}
-	return out
+	return s.withRemote(out)
 }
+
+// Local IDs take precedence. A remote node can never replace a local job.
+func (s *Server) withRemote(local []collector.Status) []collector.Status {
+	if s.Remote == nil {
+		return local
+	}
+	seen := map[string]bool{}
+	for _, a := range local {
+		seen[a.ID] = true
+	}
+	for _, a := range s.Remote.Statuses() {
+		if !seen[a.ID] && a.Mode == "LIVE" && a.Purpose == "field" {
+			local = append(local, a)
+			seen[a.ID] = true
+		}
+	}
+	return local
+}
+
 func (s *Server) links(w http.ResponseWriter, r *http.Request, store *ipam.Store, db ipam.State) {
 	if r.Method == "PUT" {
 		var in ipam.LinkEdit

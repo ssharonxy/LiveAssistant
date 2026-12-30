@@ -2,8 +2,9 @@ package monitor
 
 import (
 	"errors"
-	"github.com/liveassistant/network-agent/network"
 	"testing"
+
+	"github.com/liveassistant/network-agent/network"
 )
 
 func TestPublishAcrossSelection(t *testing.T) {

@@ -1,8 +1,9 @@
 package planning
 
 import (
-	"github.com/liveassistant/network-agent/ipam"
 	"testing"
+
+	"github.com/liveassistant/network-agent/ipam"
 )
 
 type ledgerSpy struct {
@@ -14,6 +15,7 @@ func (l *ledgerSpy) Confirm(base uint64, author, reason string, local []string) 
 	l.confirmed++
 	return ipam.State{Revision: base + 1}, ipam.Report{}, nil
 }
+
 func TestConfirmOnlyExistingDraft(t *testing.T) {
 	base := uint64(5)
 	l := &ledgerSpy{}

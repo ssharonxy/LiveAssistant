@@ -26,6 +26,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	} else if s.Workbench != nil {
 		agents = append(agents, s.Workbench.agents()...)
 	}
+	agents = s.withRemote(agents)
 	if len(agents) > 0 {
 		st = agents[0]
 	}
@@ -63,11 +64,17 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		}
 		var sources []collector.State
 		for _, agent := range agents {
-			sources = append(sources, agent.Sources...)
+			if key := r.URL.Query().Get("collector_id"); key == "" || key == agent.ID {
+				sources = append(sources, agent.Sources...)
+			}
 		}
 		for _, d := range sources {
 			switch {
 			case path == "devices/"+d.ID && d.Point != "HOST":
+				if data != nil {
+					http.Error(w, "specify collector_id", 409)
+					return
+				}
 				data = d
 			case path == "devices" && d.Point != "HOST", strings.HasPrefix(path, "network/") && d.Point == "N1", path == "encoder/status" && d.Point == "D1", path == "resources" && d.Point == "HOST":
 				rows = append(rows, d)

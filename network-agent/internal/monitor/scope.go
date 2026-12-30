@@ -4,8 +4,9 @@ package monitor
 import (
 	"errors"
 	"fmt"
-	"github.com/liveassistant/network-agent/network"
 	"sync"
+
+	"github.com/liveassistant/network-agent/network"
 )
 
 type Scope struct {
@@ -15,6 +16,7 @@ type Scope struct {
 	last     network.Snapshot
 	revision uint64
 }
+
 type Selection struct {
 	Mode         string   `json:"mode"`
 	InterfaceIDs []string `json:"interface_ids"`
@@ -30,11 +32,13 @@ func New(ids []string) *Scope {
 	}
 	return s
 }
+
 func (s *Scope) Selected(id string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return len(s.selected) == 0 || s.selected[id]
 }
+
 func (s *Scope) Mark(items []network.NetworkInterfaceInfo) string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -46,6 +50,7 @@ func (s *Scope) Mark(items []network.NetworkInterfaceInfo) string {
 	}
 	return "specified"
 }
+
 func (req *Selection) Normalize() error {
 	if req.Mode == "" && len(req.InterfaceIDs) > 0 {
 		req.Mode = "specified"
@@ -56,6 +61,7 @@ func (req *Selection) Normalize() error {
 
 	return nil
 }
+
 func (s *Scope) Update(req Selection, available []network.NetworkInterfaceInfo, persist func([]string) error) error {
 	if err := req.Normalize(); err != nil {
 		return err
@@ -87,7 +93,9 @@ func (s *Scope) Update(req Selection, available []network.NetworkInterfaceInfo, 
 	s.revision++
 	return nil
 }
+
 func (s *Scope) Revision() uint64 { s.mu.RLock(); defer s.mu.RUnlock(); return s.revision }
+
 func (s *Scope) Publish(rev uint64, snap network.Snapshot) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -97,4 +105,5 @@ func (s *Scope) Publish(rev uint64, snap network.Snapshot) bool {
 	s.last = snap
 	return true
 }
+
 func (s *Scope) Last() network.Snapshot { s.mu.RLock(); defer s.mu.RUnlock(); return s.last }

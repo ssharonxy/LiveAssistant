@@ -93,6 +93,7 @@ func (s *Server) selectedAddresses() ([]localAddress, error) {
 	}
 	return rows, nil
 }
+
 func compareInterfaces(plan ipam.Plan, items []localAddress) []string {
 	warnings := []string{}
 	seen := map[string]string{}

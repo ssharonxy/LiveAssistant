@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/liveassistant/network-agent/internal/diagnosis"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/liveassistant/network-agent/internal/diagnosis"
 )
 
 type reviewFile string
@@ -25,10 +26,12 @@ func (path reviewFile) Append(run diagnosis.Run, v diagnosis.Review) error {
 	}
 	return f.Sync()
 }
+
 func (b *Workbench) Assess(ctx context.Context, trial string, q url.Values) (json.RawMessage, int) {
 	res := b.lookup(ctx, trial, "assessment", q, 50*time.Second)
 	return res.Bytes(), res.code
 }
+
 func (b *Workbench) Alignment(ctx context.Context, trial string) (json.RawMessage, error) {
 	res := b.lookup(ctx, trial, "alignments", nil, 3*time.Second)
 	if res.code != 200 {
@@ -36,6 +39,7 @@ func (b *Workbench) Alignment(ctx context.Context, trial string) (json.RawMessag
 	}
 	return res.Bytes(), nil
 }
+
 func (b *Workbench) diagnoses(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/diagnoses")
 	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")

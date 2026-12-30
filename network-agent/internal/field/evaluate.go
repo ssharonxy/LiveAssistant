@@ -35,11 +35,13 @@ type Finding struct {
 	Values   map[string]any `json:"values,omitempty"`
 	Critical bool           `json:"critical"`
 }
+
 type DeviceStatus struct {
 	ID     string `json:"device_id"`
 	Name   string `json:"name"`
 	Status string `json:"status"`
 }
+
 type Summary struct {
 	Revision   uint64         `json:"revision"`
 	Version    uint64         `json:"version"`
@@ -59,6 +61,7 @@ func (f *Finding) set(status, reason, advice string) {
 	f.Reason = reason
 	f.Advice = advice
 }
+
 func addressFinding(f Finding, j ipam.Jack, p ipam.Port, subnet ipam.Subnet, now time.Time) Finding {
 	f.Stage = "address"
 	f.ID = f.Port + "/address"
@@ -88,6 +91,7 @@ func addressFinding(f Finding, j ipam.Jack, p ipam.Port, subnet ipam.Subnet, now
 	}
 	return f
 }
+
 func sourceFinding(f Finding, b ipam.Binding, agents []collector.Status, now time.Time) Finding {
 	f.Stage = b.Stage
 	f.ID = f.Port + "/" + strings.Join([]string{b.Stage, b.Session, b.Trial, b.Collector, b.Source, b.Graph}, "/")
@@ -161,6 +165,7 @@ func sourceFinding(f Finding, b ipam.Binding, agents []collector.Status, now tim
 	}
 	return f
 }
+
 func Evaluate(db ipam.State, program string, agents []collector.Status, now time.Time) Summary {
 	v := db.Relations()
 	out := Summary{At: now, Revision: db.Revision, Programs: v.Programs, Devices: []DeviceStatus{}, Findings: []Finding{}, Counts: map[string]int{Good: 0, Trouble: 0, Unknown: 0, Excluded: 0}}
@@ -243,6 +248,7 @@ func Evaluate(db ipam.State, program string, agents []collector.Status, now time
 func Matches(a collector.Status, b ipam.Binding) bool {
 	return a.Purpose == "field" && a.Mode == "LIVE" && a.Session == b.Session && a.Trial == b.Trial && a.ID == b.Collector && a.Graph == b.Graph
 }
+
 func FindSource(agents []collector.Status, b ipam.Binding) (collector.Status, collector.State, bool) {
 	for _, a := range agents {
 		if Matches(a, b) {

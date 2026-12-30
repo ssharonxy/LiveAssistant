@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/liveassistant/network-agent/internal/field"
 	"io"
 	"net/http"
 	"os"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/liveassistant/network-agent/internal/field"
 	"github.com/liveassistant/network-agent/ipam"
 )
 
@@ -24,6 +24,7 @@ func (s *Server) logPath(id string) string {
 	}
 	return filepath.Join(filepath.Dir(s.IPAM.Path), "operations-"+id+".jsonl")
 }
+
 func (s *Server) appendRecord(id string, item *field.Record) error {
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
@@ -48,11 +49,13 @@ func (s *Server) appendRecord(id string, item *field.Record) error {
 	}
 	return f.Sync()
 }
+
 func (s *Server) audit(id, action, note, author string, revision uint64) {
 	if err := s.appendRecord(id, &field.Record{Action: action, Note: note, Author: author, Revision: revision}); err != nil {
 		s.Logger.Error("write operation record", "error", err)
 	}
 }
+
 func (s *Server) readRecords(id string, visit func(field.Record)) error {
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
@@ -75,6 +78,7 @@ func (s *Server) readRecords(id string, visit func(field.Record)) error {
 	}
 	return scanner.Err()
 }
+
 func (s *Server) records(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
 		planningError(w, 405, "只读记录")

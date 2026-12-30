@@ -14,9 +14,11 @@ func (ch blocked) Assess(context.Context, string, url.Values) (json.RawMessage, 
 	<-ch
 	return json.RawMessage(`{"sha256":"a"}`), 200
 }
+
 func (ch blocked) Alignment(context.Context, string) (json.RawMessage, error) {
 	return json.RawMessage(`{"sha256":"a"}`), nil
 }
+
 func TestConcurrentRunsAndSnapshotIsolation(t *testing.T) {
 	ch := make(blocked)
 	now := time.Now()

@@ -4,6 +4,7 @@ package planning
 
 import (
 	"errors"
+
 	"github.com/liveassistant/network-agent/ipam"
 )
 
@@ -11,6 +12,7 @@ type Ledger interface {
 	SaveDraft(uint64, ipam.DraftInput, []string) (ipam.State, ipam.Report, error)
 	Confirm(uint64, string, string, []string) (ipam.State, ipam.Report, error)
 }
+
 type Service struct{ Local func() ([]string, error) }
 
 var ErrAddresses = errors.New("无法核实本机地址")
