@@ -168,6 +168,7 @@ def assess(event,truth,root,now=None):
     m,s,counts,tracks,receipt=inspect_archive(root)
     require(identity(m)==identity(event)==identity(truth) and event["version"]==truth["version"]==VERSION,"wrong event")
     require(all(event[k]==s[k] for k in ("material_id","split","scene","graph_rev","stream_session_id")),"study mismatch")
+    require(event["split"] in ("development","blind","pilot","demo"),"unknown split")
     require(receipt==event["receipt_sha256"],"compare with separately retained receipt")
     require((m["mode"]=="MOCK")== (event["acquisition"]=="mock"),"origin mismatch")
     require(event["acquisition"] in ("mock","rehearsal","production","offline"),"acquisition")
@@ -204,6 +205,8 @@ def assess(event,truth,root,now=None):
     gate(truth["protection"]!="unknown" and (truth["protection"]!="activated" or token(truth["protection_ref"])),"protection")
     d=s["duration_s"]
     cause=truth["root_cause"]
+    if truth["disposition"] in ("failed","other","protected","unresolved","not_collected"):
+        gate(token(truth["reason"]),"missing_disposition_reason")
     if origin=="control":
         gate(code in ("N01","N02") and cause is None and truth["impact"]=="no" and truth["disposition"]=="normal","control")
     else:
@@ -269,6 +272,8 @@ def assess(event,truth,root,now=None):
             else:
                 seq=[t for seg,t in windows if left[-1][1]<=t<=right[0][1]]
                 gate(all(0<b-a<=s["limits"]["max_gap_s"] for a,b in zip(seq,seq[1:])),point+"_anchor_gap")
+    if s["split"]=="demo":
+        flags.append("demo_only")
     if s["split"]=="pilot":
         flags.append("pilot_only")
     return {**identity(m),"mode":m["mode"],"split":s["split"],"disposition":truth["disposition"],
